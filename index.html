@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#14161a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Luisterbieb">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+<title>Luisterbieb</title>
+</head>
+<body>
+<header id="top">
+  <button id="backBtn" class="icon" hidden aria-label="Terug">‹</button>
+  <input id="q" type="search" placeholder="Zoek titel, verteller, tag…" autocomplete="off" autocorrect="off" spellcheck="false">
+  <button id="setBtn" class="icon" aria-label="Instellingen">⚙︎</button>
+</header>
+
+<main id="view"><p class="msg">Laden…</p></main>
+
+<div id="mini" hidden>
+  <div id="miniProg"><div></div></div>
+  <div class="row">
+    <div id="miniText"><b id="miniTitle"></b><small id="miniSub"></small></div>
+    <button id="miniPlay" class="icon big" aria-label="Afspelen">▶︎</button>
+  </div>
+</div>
+
+<nav id="tabs">
+  <button data-tab="search" class="on">🔍<span>Zoeken</span></button>
+  <button data-tab="browse">📁<span>Bladeren</span></button>
+  <button data-tab="narr">🎙<span>Vertellers</span></button>
+  <button data-tab="fav">♥<span>Favorieten</span></button>
+  <button data-tab="recent">⏱<span>Verder</span></button>
+</nav>
+
+<section id="player" class="sheet" hidden>
+  <button id="plClose" class="icon" aria-label="Sluiten">⌄</button>
+  <div class="art">🎧</div>
+  <h2 id="plTitle"></h2>
+  <p id="plNarr" class="link"></p>
+  <p id="plFolder" class="link small"></p>
+  <p id="plTags" class="small"></p>
+  <input id="plSeek" type="range" min="0" max="1000" value="0" step="1">
+  <div class="times"><span id="plCur">0:00</span><span id="plDur">0:00</span></div>
+  <div class="ctrl">
+    <button id="plPrev" class="icon">⏮</button>
+    <button id="plBack" class="icon">↺30</button>
+    <button id="plPlay" class="icon huge">▶︎</button>
+    <button id="plFwd" class="icon">30↻</button>
+    <button id="plNext" class="icon">⏭</button>
+  </div>
+  <div class="ctrl small">
+    <button id="plSpeed">1×</button>
+    <button id="plSleep">Slaaptimer uit</button>
+    <button id="plFav">♡</button>
+    <button id="plScript" hidden>Script</button>
+    <button id="plDrive">Drive</button>
+  </div>
+  <p id="plQueue" class="small"></p>
+</section>
+
+<section id="settings" class="sheet" hidden>
+  <button id="setClose" class="icon" aria-label="Sluiten">⌄</button>
+  <h2>Instellingen</h2>
+  <p id="setStatus" class="small"></p>
+  <h3>Ingelogd blijven</h3>
+  <p class="small">Zonder client secret moet je ongeveer elk uur opnieuw verbinden. Plak hier eenmalig het client secret van je
+    Google-webclient; het blijft alleen op dit apparaat bewaard.</p>
+  <input id="setSecret" type="password" placeholder="Client secret (optioneel)" autocomplete="off">
+  <div class="ctrl small">
+    <button id="setSaveSecret">Opslaan en opnieuw verbinden</button>
+    <button id="setDelSecret">Wissen</button>
+  </div>
+  <h3>Gegevens</h3>
+  <div class="ctrl small">
+    <button id="setReindex">Index opnieuw laden</button>
+    <button id="setSync">Nu synchroniseren</button>
+  </div>
+  <h3>Afspelen</h3>
+  <label class="small"><input id="setAuto" type="checkbox" checked> Volgende bestand in de map automatisch afspelen</label>
+  <h3>Account</h3>
+  <div class="ctrl small">
+    <button id="setLogin">Opnieuw verbinden</button>
+    <button id="setLogout">Uitloggen</button>
+  </div>
+  <p id="setDiag" class="small mono"></p>
+</section>
+
+<div id="toast" hidden></div>
+<audio id="audio" preload="metadata" playsinline></audio>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

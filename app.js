@@ -1,0 +1,615 @@
+'use strict';
+/* Luisterbieb: zoek, blader en luister naar je bibliotheek op Google Drive. Alles draait in de browser; er is geen server. */
+const CFG = window.LB_CONFIG;
+const SCOPES = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.appdata';
+const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
+const AUD = new Set(['mp3', 'm4a', 'm4b', 'wav', 'flac', 'ogg', 'opus', 'aac', 'webm']);
+const BOOK = new Set(['epub', 'pdf', 'mobi', 'azw3', 'djvu', 'doc', 'docx', 'rtf']);
+const coll = new Intl.Collator('nl', { numeric: true, sensitivity: 'base' });
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fold = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const LS = {
+  get(k, d = null) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { localStorage.setItem(k, JSON.stringify(v)); },
+  del(k) { localStorage.removeItem(k); }
+};
+const fmtT = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const fmtMB = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(0.1, b / 1e6).toFixed(b < 1e7 ? 1 : 0) + ' MB';
+let toastT;
+function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms); }
+function rand(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a); }
+function b64url(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+
+/* ---------------- inloggen ---------------- */
+class NeedLogin extends Error {}
+const Auth = {
+  token() { const t = LS.get('lb_at'); return t && t.exp > Date.now() + 60e3 ? t.v : null; },
+  exp() { const t = LS.get('lb_at'); return t ? t.exp : 0; },
+  canRefresh() { return !!(LS.get('lb_rt') && LS.get('lb_secret')); },
+  store(v, sec) {
+    LS.set('lb_at', { v, exp: Date.now() + (sec - 60) * 1000 });
+    const c = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (c) c.postMessage({ type: 'token', token: v, exp: this.exp() });
+  },
+  async get(force = false) {
+    if (!force) { const t = this.token(); if (t) return t; }
+    if (this.canRefresh()) { try { return await this.refresh(); } catch (e) { console.warn('refresh', e); } }
+    return force ? null : this.token();
+  },
+  async refresh() {
+    if (!this._p) this._p = (async () => {
+      const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ client_id: CFG.clientId, client_secret: LS.get('lb_secret'), refresh_token: LS.get('lb_rt'), grant_type: 'refresh_token' }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { if (j.error === 'invalid_grant') LS.del('lb_rt'); throw new Error(j.error_description || j.error || r.status); }
+      this.store(j.access_token, j.expires_in);
+      return j.access_token;
+    })().finally(() => { this._p = null; });
+    return this._p;
+  },
+  async login() {
+    if (player.item) savePos(true);
+    const state = rand(16);
+    LS.set('lb_state', state);
+    const p = new URLSearchParams({ client_id: CFG.clientId, redirect_uri: REDIRECT, scope: SCOPES, state, include_granted_scopes: 'true' });
+    if (LS.get('lb_secret')) {
+      const ver = rand(48);
+      LS.set('lb_ver', ver);
+      const ch = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver)));
+      p.set('response_type', 'code'); p.set('code_challenge', ch); p.set('code_challenge_method', 'S256');
+      p.set('access_type', 'offline'); p.set('prompt', LS.get('lb_rt') ? 'select_account' : 'consent');
+    } else {
+      p.set('response_type', 'token');
+    }
+    location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + p;
+  },
+  async handleRedirect() {
+    const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1));
+    const err = q.get('error') || h.get('error');
+    const back = () => history.replaceState(null, '', REDIRECT);
+    if (err) { back(); toast('Inloggen mislukt: ' + err, 5000); return; }
+    if (h.get('access_token')) {
+      back();
+      if (h.get('state') !== LS.get('lb_state')) { toast('Inloggen geweigerd (state klopt niet)'); return; }
+      this.store(h.get('access_token'), +h.get('expires_in') || 3600);
+    } else if (q.get('code')) {
+      back();
+      if (q.get('state') !== LS.get('lb_state')) { toast('Inloggen geweigerd (state klopt niet)'); return; }
+      const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ code: q.get('code'), client_id: CFG.clientId, client_secret: LS.get('lb_secret') || '',
+          redirect_uri: REDIRECT, grant_type: 'authorization_code', code_verifier: LS.get('lb_ver') || '' }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { toast('Inloggen mislukt: ' + (j.error_description || j.error || r.status), 6000); return; }
+      if (j.refresh_token) LS.set('lb_rt', j.refresh_token);
+      this.store(j.access_token, j.expires_in);
+    }
+    LS.del('lb_state'); LS.del('lb_ver');
+  },
+  logout() { ['lb_at', 'lb_rt'].forEach(k => LS.del(k)); location.reload(); }
+};
+
+async function api(path, opt = {}) {
+  for (let a = 0; a < 2; a++) {
+    const t = await Auth.get(a > 0);
+    if (!t) throw new NeedLogin();
+    const r = await fetch('https://www.googleapis.com/' + path, { ...opt, headers: { ...(opt.headers || {}), Authorization: 'Bearer ' + t } });
+    if (r.status === 401 && a === 0) continue;
+    if (r.status === 401) throw new NeedLogin();
+    if (!r.ok) throw new Error('Drive ' + r.status + ': ' + (await r.text()).slice(0, 200));
+    return r;
+  }
+}
+
+/* ---------------- service worker ---------------- */
+async function setupSW() {
+  if (!('serviceWorker' in navigator)) return false;
+  navigator.serviceWorker.addEventListener('message', async e => {
+    if (e.data && e.data.type === 'need-token') {
+      const t = await Auth.get(!!e.data.force).catch(() => null);
+      if (e.ports[0]) e.ports[0].postMessage({ token: t, exp: Auth.exp() });
+      if (!t) needLoginBanner();
+    }
+  });
+  await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  if (!navigator.serviceWorker.controller) {
+    await new Promise(res => { navigator.serviceWorker.addEventListener('controllerchange', res, { once: true }); setTimeout(res, 3000); });
+  }
+  const t = Auth.token();
+  if (t && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ type: 'token', token: t, exp: Auth.exp() });
+  return !!navigator.serviceWorker.controller;
+}
+
+/* ---------------- index en datamodel ---------------- */
+let folders = [], items = [], byPath = new Map(), narrators = new Map(), topTags = [], topics = [];
+async function loadIndex(force = false) {
+  const cache = await caches.open('lb-data');
+  let key = null, resp = null;
+  try {
+    const q = encodeURIComponent(`name='${CFG.indexName}' and trashed=false`);
+    const r = await api(`drive/v3/files?q=${q}&fields=files(id,modifiedTime)&pageSize=10`);
+    const files = (await r.json()).files || [];
+    if (!files.length) throw new Error(`Index "${CFG.indexName}" niet gevonden op je Drive.`);
+    files.sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime));
+    key = new Request('./__idx/' + files[0].id + '/' + encodeURIComponent(files[0].modifiedTime));
+    resp = !force && await cache.match(key);
+    if (!resp) {
+      toast('Index downloaden…', 8000);
+      const d = await api(`drive/v3/files/${files[0].id}?alt=media`);
+      const buf = await d.arrayBuffer();
+      for (const k of await cache.keys()) if (k.url.includes('/__idx/')) await cache.delete(k);
+      await cache.put(key, new Response(buf));
+      resp = new Response(buf);
+    }
+  } catch (e) {
+    if (e instanceof NeedLogin) throw e;
+    const old = (await cache.keys()).find(k => k.url.includes('/__idx/'));
+    if (!old) throw e;
+    resp = await cache.match(old);
+    toast('Offline: bewaarde index gebruikt');
+  }
+  const txt = await new Response(resp.body.pipeThrough(new DecompressionStream('gzip'))).text();
+  return JSON.parse(txt);
+}
+
+function folderOf(p) {
+  let f = byPath.get(p);
+  if (f) return f;
+  const parts = p ? p.split('/') : [];
+  f = { i: folders.length, p, parts, name: p ? parts[parts.length - 1] : 'Bibliotheek', items: [], children: [], total: 0, parent: null };
+  folders.push(f); byPath.set(p, f);
+  if (p) { const par = folderOf(parts.slice(0, -1).join('/')); f.parent = par; par.children.push(f); }
+  return f;
+}
+
+function buildModel(idx) {
+  folders = []; items = []; byPath = new Map(); narrators = new Map();
+  folderOf('');
+  const fmap = idx.folders.map(p => folderOf(p));
+  const tagCount = new Map();
+  for (const r of idx.items) {
+    const [fi, name, id, size, script] = r;
+    const f = fmap[fi];
+    const dot = name.lastIndexOf('.');
+    const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+    let base = dot > 0 ? name.slice(0, dot) : name;
+    const tags = [];
+    base = base.replace(/\[([^\]]{1,48})\]/g, (m, t) => { for (let x of t.split(/[\/,|]/)) { x = x.trim(); if (x) tags.push(x); } return ' '; })
+      .replace(/\s+/g, ' ').replace(/^[\s\-_.]+|[\s\-_.]+$/g, '').trim();
+    const P = f.parts;
+    let narr = '', title = base || name, subject = '', group = '';
+    if (P[0] === '5 GWA' && P[1] === 'By narrator') { narr = P[3] || ''; group = P[2] || ''; }
+    else if (P[0] === '5 GWA' && P[1] === 'By subject') {
+      group = P[2] || ''; subject = P[3] || '';
+      const k = title.indexOf(' - ');
+      if (k > 0 && k < 40) { narr = title.slice(0, k).trim(); title = title.slice(k + 3).trim(); }
+    } else if (P[0] === '5 GWA') { group = P[1] || ''; subject = P[2] || ''; }
+    else { subject = P.slice(1).join(' / '); }
+    const kind = AUD.has(ext) ? 'a' : BOOK.has(ext) ? 'b' : 'v';
+    const it = { n: items.length, f, name, title: title || name, tags, narr, subject, group, id, size, script: script || null, ext, kind };
+    it.hay = fold([it.title, tags.join(' '), narr, subject, P[0] || ''].join(' '));
+    items.push(it);
+    f.items.push(it);
+    if (narr) narrators.set(narr, (narrators.get(narr) || 0) + 1);
+    for (const t of tags) { const k = t.toLowerCase(); tagCount.set(k, (tagCount.get(k) || 0) + 1); if (!tagDisp.has(k)) tagDisp.set(k, t); }
+  }
+  for (const f of folders) f.items.sort((a, b) => coll.compare(a.name, b.name));
+  for (const f of folders) f.children.sort((a, b) => coll.compare(a.name, b.name));
+  (function tot(f) { f.total = f.items.length; for (const c of f.children) f.total += tot(c); return f.total; })(byPath.get(''));
+  topTags = [...tagCount.entries()].filter(([, c]) => c >= 25).sort((a, b) => b[1] - a[1]).slice(0, 60).map(([t]) => t);
+  topics = byPath.get('').children.map(f => f.name);
+  itemById = new Map(items.map(i => [i.id, i]));
+}
+let itemById = new Map();
+const tagDisp = new Map();
+const tagName = k => tagDisp.get(k) || k;
+
+/* ---------------- opgeslagen toestand (favorieten, posities) ---------------- */
+let S = LS.get('lb_s', { fav: {}, pos: {}, last: {} });
+let dirty = false, syncT = null, stateFileId = LS.get('lb_sfid');
+function touch() { dirty = true; LS.set('lb_s', S); clearTimeout(syncT); syncT = setTimeout(() => sync().catch(() => {}), 20000); }
+function isFav(key) { return !!(S.fav[key] && S.fav[key].on); }
+function toggleFav(key) { S.fav[key] = { on: !isFav(key), at: Date.now() }; touch(); return isFav(key); }
+function merge(a, b) {
+  const out = { fav: { ...a.fav }, pos: { ...a.pos }, last: { ...a.last } };
+  for (const k of ['fav', 'pos', 'last']) for (const [id, v] of Object.entries((b && b[k]) || {})) if (!out[k][id] || (v.at || 0) > (out[k][id].at || 0)) out[k][id] = v;
+  return out;
+}
+async function sync() {
+  if (!Auth.token() && !Auth.canRefresh()) return;
+  let remote = null;
+  if (!stateFileId) {
+    const q = encodeURIComponent(`name='${CFG.stateName}'`);
+    const r = await api(`drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id)`);
+    const f = ((await r.json()).files || [])[0];
+    if (f) { stateFileId = f.id; LS.set('lb_sfid', f.id); }
+  }
+  if (stateFileId) {
+    try { remote = await (await api(`drive/v3/files/${stateFileId}?alt=media`)).json(); }
+    catch (e) { if (String(e).includes('404')) { stateFileId = null; LS.del('lb_sfid'); } else throw e; }
+  }
+  const merged = merge(S, remote);
+  S = merged; LS.set('lb_s', S);
+  const body = JSON.stringify(S);
+  if (stateFileId) {
+    await api(`upload/drive/v3/files/${stateFileId}?uploadType=media`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body });
+  } else {
+    const fd = new FormData();
+    fd.append('metadata', new Blob([JSON.stringify({ name: CFG.stateName, parents: ['appDataFolder'] })], { type: 'application/json' }));
+    fd.append('file', new Blob([body], { type: 'application/json' }));
+    const r = await api('upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: fd });
+    stateFileId = (await r.json()).id; LS.set('lb_sfid', stateFileId);
+  }
+  dirty = false;
+}
+
+/* ---------------- speler ---------------- */
+const audio = $('#audio');
+const player = { item: null, queue: [], qi: -1, sleepAt: 0, sleepEnd: false, direct: false };
+const SPEEDS = [1, 1.1, 1.25, 1.5, 1.75, 2, 0.8, 0.9];
+let speed = LS.get('lb_speed', 1);
+const SLEEPS = [0, 15, 30, 45, 60, -1];
+let sleepIdx = 0;
+
+function streamUrl(it) { return `stream/${encodeURIComponent(it.id)}/${it.size}/${encodeURIComponent(it.name.replace(/\//g, '_'))}`; }
+function directUrl(it) { return `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(it.id)}?alt=media&access_token=${encodeURIComponent(Auth.token() || '')}`; }
+function folderQueue(it) { return it.f.items.filter(x => x.kind === 'a'); }
+
+function openItem(it, queue) {
+  if (it.kind !== 'a') { window.open(`https://drive.google.com/file/d/${encodeURIComponent(it.id)}/view`, '_blank'); return; }
+  play(it, queue || folderQueue(it), true);
+}
+
+function play(it, queue, autoplay) {
+  if (player.item && player.item !== it) savePos(true);
+  player.item = it; player.queue = queue; player.qi = queue.indexOf(it); player.direct = false;
+  S.last['F:' + it.f.p] = { id: it.id, at: Date.now() }; touch();
+  LS.set('lb_cur', { id: it.id });
+  audio.src = swOk ? streamUrl(it) : directUrl(it);
+  player.direct = !swOk;
+  audio.playbackRate = speed;
+  const p = S.pos[it.id];
+  player.seekTo = p && !p.done ? Math.max(0, p.t - 3) : 0;
+  if (autoplay) audio.play().catch(e => console.warn('play', e));
+  updateMeta(); renderPlayer(); showMini(); rerenderCur();
+}
+
+audio.addEventListener('loadedmetadata', () => {
+  if (player.seekTo) { try { audio.currentTime = player.seekTo; } catch (e) {} player.seekTo = 0; }
+  audio.playbackRate = speed;
+  renderPlayer();
+});
+audio.addEventListener('error', () => {
+  if (!player.item) return;
+  if (!player.direct && Auth.token()) {
+    // terugvaloptie: rechtstreeks van Drive (zonder service worker)
+    const t = audio.currentTime || (S.pos[player.item.id] || {}).t || 0;
+    player.direct = true; player.seekTo = t;
+    audio.src = directUrl(player.item); audio.playbackRate = speed;
+    audio.play().catch(() => {});
+    diag('Streamen via service worker mislukte; rechtstreekse methode gebruikt.');
+    return;
+  }
+  if (!Auth.token() && !Auth.canRefresh()) needLoginBanner();
+  else toast('Afspelen mislukt (' + (audio.error && audio.error.code) + ')', 4000);
+});
+let lastSave = 0;
+audio.addEventListener('timeupdate', () => {
+  const now = Date.now();
+  if (now - lastSave > 5000) { lastSave = now; savePos(false); }
+  if (player.sleepAt && now >= player.sleepAt) { audio.pause(); player.sleepAt = 0; sleepIdx = 0; renderPlayer(); toast('Slaaptimer: gestopt'); }
+  progressUI();
+});
+audio.addEventListener('play', () => { renderPlayer(); });
+audio.addEventListener('pause', () => { savePos(true); renderPlayer(); if (dirty) sync().catch(() => {}); });
+audio.addEventListener('ended', () => {
+  savePos(true, true);
+  if (player.sleepEnd) { player.sleepEnd = false; sleepIdx = 0; renderPlayer(); toast('Slaaptimer: einde van het bestand'); return; }
+  const nx = player.queue[player.qi + 1];
+  if (nx && LS.get('lb_auto', true)) play(nx, player.queue, true);
+});
+
+function savePos(force, done) {
+  const it = player.item; if (!it) return;
+  const d = audio.duration, t = audio.currentTime;
+  if (!isFinite(d) || !d) return;
+  if (!force && t < 1) return;
+  S.pos[it.id] = { t: done ? d : t, d, at: Date.now(), done: !!done || t > d - 20 };
+  touch();
+}
+
+function updateMeta() {
+  const it = player.item; if (!it || !('mediaSession' in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({ title: it.title, artist: it.narr || it.f.name, album: it.subject || it.f.name,
+    artwork: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] });
+  const ms = navigator.mediaSession;
+  const set = (a, f) => { try { ms.setActionHandler(a, f); } catch (e) {} };
+  set('play', () => audio.play()); set('pause', () => audio.pause());
+  set('seekbackward', () => skip(-30)); set('seekforward', () => skip(30));
+  set('previoustrack', prevTrack); set('nexttrack', nextTrack);
+  set('seekto', d => { audio.currentTime = d.seekTime; });
+}
+function skip(s) { audio.currentTime = Math.max(0, Math.min((audio.duration || 0) - 1, audio.currentTime + s)); savePos(true); }
+function prevTrack() { if (audio.currentTime > 10 || player.qi <= 0) { audio.currentTime = 0; return; } play(player.queue[player.qi - 1], player.queue, true); }
+function nextTrack() { const nx = player.queue[player.qi + 1]; if (nx) play(nx, player.queue, true); }
+
+/* ---------------- weergave ---------------- */
+let tab = 'search', browsePath = '', narrSel = null, limit = 150;
+const filt = { topic: null, tags: new Set(), audioOnly: true };
+const view = $('#view');
+const stack = [];
+
+function progOf(it) { const p = S.pos[it.id]; if (!p || !p.d) return null; return p.done ? 1 : p.t / p.d; }
+function itemRow(it) {
+  const pr = progOf(it);
+  const ic = it.kind === 'a' ? (pr === 1 ? '✓' : '🎧') : it.kind === 'b' ? '📖' : '🎬';
+  const sub = [it.narr, it.tags.slice(0, 4).join(' · '), fmtMB(it.size)].filter(Boolean).join(' — ');
+  return `<li data-it="${it.n}" class="${player.item === it ? 'cur' : ''}"><span class="ic">${ic}</span><div class="tx"><b>${esc(it.title)}</b><small>${esc(sub)}</small>` +
+    (pr !== null && pr < 1 ? `<div class="prog"><div style="width:${(pr * 100).toFixed(1)}%"></div></div>` : '') +
+    `</div><button class="fav ${isFav(it.id) ? 'on' : ''}" data-fav="${esc(it.id)}">${isFav(it.id) ? '♥' : '♡'}</button></li>`;
+}
+function folderRow(f) {
+  const k = 'F:' + f.p;
+  return `<li data-folder="${esc(f.p)}"><span class="ic">📁</span><div class="tx"><b>${esc(f.name)}</b><small>${f.total} bestanden</small></div>` +
+    `<button class="fav ${isFav(k) ? 'on' : ''}" data-fav="${esc(k)}">${isFav(k) ? '♥' : '♡'}</button></li>`;
+}
+function narrRow(n, c) {
+  return `<li data-narr="${esc(n)}"><span class="ic">🎙</span><div class="tx"><b>${esc(n)}</b><small>${c} verhalen</small></div>` +
+    `<button class="fav ${isFav('N:' + n) ? 'on' : ''}" data-fav="${esc('N:' + n)}">${isFav('N:' + n) ? '♥' : '♡'}</button></li>`;
+}
+function listHTML(arr, rowFn, more) {
+  return `<ul class="list">${arr.map(rowFn).join('')}</ul>` + (more ? `<button class="more" data-more="1">Meer tonen (${more} over)</button>` : '');
+}
+
+function render() {
+  $('#backBtn').hidden = !stack.length;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (!items.length) return;
+  ({ search: renderSearch, browse: renderBrowse, narr: renderNarr, fav: renderFav, recent: renderRecent })[tab]();
+}
+
+function matchItems(q) {
+  const toks = fold(q).split(/\s+/).filter(Boolean);
+  const tagKeys = [...filt.tags];
+  const res = [];
+  for (const it of items) {
+    if (filt.audioOnly && it.kind !== 'a') continue;
+    if (filt.topic && it.f.parts[0] !== filt.topic) continue;
+    if (tagKeys.length && !tagKeys.every(t => it.tags.some(x => x.toLowerCase() === t))) continue;
+    if (toks.length && !toks.every(t => it.hay.includes(t))) continue;
+    res.push(it);
+  }
+  const fq = fold(q.trim());
+  const score = it => (fq && fold(it.title).includes(fq) ? 0 : 1);
+  res.sort((a, b) => score(a) - score(b) || coll.compare(a.title, b.title));
+  return res;
+}
+
+function renderSearch() {
+  const q = $('#q').value.trim();
+  let h = '<div class="chips">' + `<button class="chip ${filt.audioOnly ? 'on' : ''}" data-chip="audio">Alleen audio</button>` +
+    topics.map(t => `<button class="chip ${filt.topic === t ? 'on' : ''}" data-topic="${esc(t)}">${esc(t)}</button>`).join('') + '</div>';
+  h += '<div class="chips">' + [...filt.tags].map(t => `<button class="chip on" data-tag="${esc(t)}">${esc(tagName(t))} ✕</button>`).join('') +
+    topTags.filter(t => !filt.tags.has(t)).map(t => `<button class="chip" data-tag="${esc(t)}">${esc(tagName(t))}</button>`).join('') + '</div>';
+  if (!q && !filt.tags.size && !filt.topic) {
+    h += '<p class="msg">Typ een titel, verteller of onderwerp, of kies hierboven een tag.</p>';
+    view.innerHTML = h; return;
+  }
+  if (q) {
+    const fq = fold(q);
+    const ns = [...narrators.entries()].filter(([n]) => fold(n).includes(fq)).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    if (ns.length) h += '<div class="hdr"><h3>Vertellers</h3></div>' + listHTML(ns, ([n, c]) => narrRow(n, c));
+    const fs = folders.filter(f => f.p && f.parts[0] !== '5 GWA' && f.items.length && fold(f.name).includes(fq) && (!filt.topic || f.parts[0] === filt.topic)).slice(0, 12);
+    if (fs.length) h += '<div class="hdr"><h3>Mappen</h3></div>' + listHTML(fs, folderRow);
+  }
+  const res = matchItems(q);
+  h += `<div class="hdr"><h3>Bestanden</h3><span class="small">${res.length.toLocaleString('nl')}</span></div>`;
+  h += res.length ? listHTML(res.slice(0, limit), itemRow, Math.max(0, res.length - limit)) : '<p class="msg">Niets gevonden.</p>';
+  view.innerHTML = h;
+  lastList = res;
+}
+let lastList = [];
+
+function renderBrowse() {
+  const f = byPath.get(browsePath) || byPath.get('');
+  const crumbs = [];
+  for (let c = f; c; c = c.parent) crumbs.unshift(c);
+  let h = '<div class="crumbs">' + crumbs.map(c => `<span data-folder="${esc(c.p)}">${esc(c.name)}</span>`).join(' › ') + '</div>';
+  const aud = f.items.filter(x => x.kind === 'a');
+  if (aud.length) {
+    const lastId = (S.last['F:' + f.p] || {}).id;
+    const resume = aud.find(x => x.id === lastId && !(S.pos[x.id] || {}).done) || aud.find(x => !(S.pos[x.id] || {}).done) || aud[0];
+    h += `<div class="ctrl small"><button data-playfolder="${esc(f.p)}">▶︎ ${S.pos[resume.id] ? 'Verder: ' + esc(resume.title).slice(0, 40) : 'Map afspelen'}</button>` +
+      `<button data-fav="${esc('F:' + f.p)}">${isFav('F:' + f.p) ? '♥ Favoriet' : '♡ Favoriet'}</button></div>`;
+  }
+  h += listHTML(f.children, folderRow) + listHTML(f.items.slice(0, limit), itemRow, Math.max(0, f.items.length - limit));
+  view.innerHTML = h;
+  lastList = f.items;
+}
+
+function renderNarr() {
+  const q = fold($('#q').value.trim());
+  if (narrSel) {
+    const arr = items.filter(i => i.narr === narrSel).sort((a, b) => coll.compare(a.title, b.title));
+    let h = `<div class="hdr"><h3>${esc(narrSel)}</h3><button data-fav="${esc('N:' + narrSel)}">${isFav('N:' + narrSel) ? '♥' : '♡'}</button></div>`;
+    h += `<p class="small">${arr.length} verhalen</p>` + listHTML(arr.slice(0, limit), itemRow, Math.max(0, arr.length - limit));
+    view.innerHTML = h; lastList = arr; return;
+  }
+  const arr = [...narrators.entries()].filter(([n]) => !q || fold(n).includes(q)).sort((a, b) => b[1] - a[1] || coll.compare(a[0], b[0]));
+  view.innerHTML = `<p class="small">${arr.length.toLocaleString('nl')} vertellers, gesorteerd op aantal verhalen. Typ bovenin om te filteren.</p>` +
+    listHTML(arr.slice(0, limit), ([n, c]) => narrRow(n, c), Math.max(0, arr.length - limit));
+}
+
+function renderFav() {
+  const keys = Object.entries(S.fav).filter(([, v]) => v.on).sort((a, b) => b[1].at - a[1].at).map(([k]) => k);
+  const ns = keys.filter(k => k.startsWith('N:')).map(k => k.slice(2));
+  const fs = keys.filter(k => k.startsWith('F:')).map(k => byPath.get(k.slice(2))).filter(Boolean);
+  const is = keys.filter(k => !k.includes(':') || !/^[NF]:/.test(k)).map(k => itemById.get(k)).filter(Boolean);
+  let h = '';
+  if (!keys.length) h = '<p class="msg">Nog geen favorieten. Tik op ♡ bij een verhaal, map of verteller.</p>';
+  if (ns.length) h += '<div class="hdr"><h3>Vertellers</h3></div>' + listHTML(ns, n => narrRow(n, narrators.get(n) || 0));
+  if (fs.length) h += '<div class="hdr"><h3>Mappen en boeken</h3></div>' + listHTML(fs, folderRow);
+  if (is.length) h += '<div class="hdr"><h3>Verhalen</h3></div>' + listHTML(is, itemRow);
+  view.innerHTML = h; lastList = is;
+}
+
+function renderRecent() {
+  const arr = Object.entries(S.pos).filter(([, p]) => !p.done).sort((a, b) => b[1].at - a[1].at)
+    .map(([id]) => itemById.get(id)).filter(Boolean).slice(0, 100);
+  const done = Object.entries(S.pos).filter(([, p]) => p.done).sort((a, b) => b[1].at - a[1].at)
+    .map(([id]) => itemById.get(id)).filter(Boolean).slice(0, 50);
+  let h = '<div class="hdr"><h3>Verder luisteren</h3></div>' + (arr.length ? listHTML(arr, itemRow) : '<p class="msg">Nog niets begonnen.</p>');
+  if (done.length) h += '<div class="hdr"><h3>Onlangs uitgeluisterd</h3></div>' + listHTML(done, itemRow);
+  view.innerHTML = h; lastList = arr.concat(done);
+}
+
+function rerenderCur() { document.querySelectorAll('ul.list li.cur').forEach(li => li.classList.remove('cur'));
+  if (player.item) document.querySelectorAll(`ul.list li[data-it="${player.item.n}"]`).forEach(li => li.classList.add('cur')); }
+
+/* ---------------- spelerweergave ---------------- */
+function showMini() { $('#mini').hidden = !player.item; document.body.classList.toggle('has-mini', !!player.item); }
+function progressUI() {
+  const d = audio.duration || 0, t = audio.currentTime || 0;
+  $('#miniProg div').style.width = d ? (t / d * 100) + '%' : '0';
+  if (!$('#player').hidden && !seeking) { $('#plSeek').value = d ? Math.round(t / d * 1000) : 0; $('#plCur').textContent = fmtT(t); $('#plDur').textContent = fmtT(d); }
+}
+function renderPlayer() {
+  const it = player.item; if (!it) return;
+  const playing = !audio.paused;
+  $('#miniTitle').textContent = it.title; $('#miniSub').textContent = it.narr || it.f.name;
+  $('#miniPlay').textContent = playing ? '❚❚' : '▶︎'; $('#plPlay').textContent = playing ? '❚❚' : '▶︎';
+  $('#plTitle').textContent = it.title;
+  $('#plNarr').textContent = it.narr ? '🎙 ' + it.narr : '';
+  $('#plFolder').textContent = '📁 ' + it.f.p;
+  $('#plTags').textContent = it.tags.join(' · ');
+  $('#plSpeed').textContent = speed + '×';
+  const sl = SLEEPS[sleepIdx];
+  $('#plSleep').textContent = sl === 0 ? 'Slaaptimer uit' : sl === -1 ? 'Stop na dit bestand' : `Stop over ${Math.max(1, Math.round((player.sleepAt - Date.now()) / 60000))} min`;
+  $('#plFav').textContent = isFav(it.id) ? '♥' : '♡'; $('#plFav').classList.toggle('on', isFav(it.id));
+  $('#plScript').hidden = !it.script;
+  $('#plQueue').textContent = player.queue.length > 1 ? `Bestand ${player.qi + 1} van ${player.queue.length} in deze map` : '';
+  progressUI();
+}
+let seeking = false;
+
+/* ---------------- gebeurtenissen ---------------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-fav],[data-it],[data-folder],[data-narr],[data-more],[data-topic],[data-tag],[data-chip],[data-playfolder]');
+  if (!t) return;
+  if (t.dataset.fav !== undefined) {
+    e.stopPropagation(); const on = toggleFav(t.dataset.fav);
+    t.classList.toggle('on', on); t.textContent = t.textContent.includes('Favoriet') ? (on ? '♥ Favoriet' : '♡ Favoriet') : (on ? '♥' : '♡');
+    if (tab === 'fav') render();
+    return;
+  }
+  if (t.dataset.it !== undefined) { const it = items[+t.dataset.it]; openItem(it, tab === 'browse' || it.f.items.includes(it) ? folderQueue(it) : null); return; }
+  if (t.dataset.folder !== undefined) { pushState(); tab = 'browse'; browsePath = t.dataset.folder; limit = 150; render(); scrollTo(0, 0); return; }
+  if (t.dataset.narr !== undefined) { pushState(); tab = 'narr'; narrSel = t.dataset.narr; limit = 150; render(); scrollTo(0, 0); return; }
+  if (t.dataset.more) { limit += 300; render(); return; }
+  if (t.dataset.topic !== undefined) { filt.topic = filt.topic === t.dataset.topic ? null : t.dataset.topic; limit = 150; render(); return; }
+  if (t.dataset.tag !== undefined) { const k = t.dataset.tag.toLowerCase(); filt.tags.has(k) ? filt.tags.delete(k) : filt.tags.add(k); limit = 150; render(); return; }
+  if (t.dataset.chip === 'audio') { filt.audioOnly = !filt.audioOnly; render(); return; }
+  if (t.dataset.playfolder !== undefined) {
+    const f = byPath.get(t.dataset.playfolder); const aud = folderQueue(f.items[0] || { f });
+    const lastId = (S.last['F:' + f.p] || {}).id;
+    const it = aud.find(x => x.id === lastId && !(S.pos[x.id] || {}).done) || aud.find(x => !(S.pos[x.id] || {}).done) || aud[0];
+    if (it) play(it, aud, true);
+  }
+});
+function pushState() { stack.push({ tab, browsePath, narrSel, q: $('#q').value, y: scrollY }); }
+$('#backBtn').onclick = () => { const s = stack.pop(); if (!s) return; tab = s.tab; browsePath = s.browsePath; narrSel = s.narrSel; $('#q').value = s.q; render(); scrollTo(0, s.y); };
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  if (tab === b.dataset.tab) { if (tab === 'browse') browsePath = ''; if (tab === 'narr') narrSel = null; }
+  stack.length = 0; tab = b.dataset.tab; limit = 150; render(); scrollTo(0, 0);
+});
+let qT;
+$('#q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { if (tab !== 'narr' || narrSel) { tab = 'search'; narrSel = null; } limit = 150; render(); }, 220); });
+$('#mini').onclick = e => { if (e.target.id === 'miniPlay') return; $('#player').hidden = false; renderPlayer(); };
+$('#miniPlay').onclick = () => { audio.paused ? audio.play() : audio.pause(); };
+$('#plPlay').onclick = () => { audio.paused ? audio.play() : audio.pause(); };
+$('#plClose').onclick = () => { $('#player').hidden = true; };
+$('#plBack').onclick = () => skip(-30);
+$('#plFwd').onclick = () => skip(30);
+$('#plPrev').onclick = prevTrack;
+$('#plNext').onclick = nextTrack;
+$('#plSeek').addEventListener('input', () => { seeking = true; $('#plCur').textContent = fmtT($('#plSeek').value / 1000 * (audio.duration || 0)); });
+$('#plSeek').addEventListener('change', () => { seeking = false; if (audio.duration) { audio.currentTime = $('#plSeek').value / 1000 * audio.duration; savePos(true); } });
+$('#plSpeed').onclick = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; LS.set('lb_speed', speed); audio.playbackRate = speed; renderPlayer(); };
+$('#plSleep').onclick = () => {
+  sleepIdx = (sleepIdx + 1) % SLEEPS.length; const v = SLEEPS[sleepIdx];
+  player.sleepAt = v > 0 ? Date.now() + v * 60000 : 0; player.sleepEnd = v === -1; renderPlayer();
+};
+$('#plFav').onclick = () => { if (player.item) { toggleFav(player.item.id); renderPlayer(); } };
+$('#plScript').onclick = () => { if (player.item && player.item.script) window.open(`https://drive.google.com/file/d/${player.item.script}/view`, '_blank'); };
+$('#plDrive').onclick = () => { if (player.item) window.open(`https://drive.google.com/file/d/${player.item.id}/view`, '_blank'); };
+$('#plNarr').onclick = () => { if (!player.item || !player.item.narr) return; $('#player').hidden = true; pushState(); tab = 'narr'; narrSel = player.item.narr; render(); scrollTo(0, 0); };
+$('#plFolder').onclick = () => { if (!player.item) return; $('#player').hidden = true; pushState(); tab = 'browse'; browsePath = player.item.f.p; render(); scrollTo(0, 0); };
+setInterval(() => { if (!$('#player').hidden && player.sleepAt) renderPlayer(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { savePos(true); if (dirty) sync().catch(() => {}); } });
+
+/* instellingen */
+$('#setBtn').onclick = () => { $('#settings').hidden = false; $('#setAuto').checked = LS.get('lb_auto', true);
+  $('#setSecret').value = ''; $('#setSecret').placeholder = LS.get('lb_secret') ? 'Client secret is opgeslagen' : 'Client secret (optioneel)';
+  const ex = Auth.exp();
+  $('#setStatus').textContent = (Auth.token() ? `Verbonden, token geldig tot ${new Date(ex).toLocaleTimeString('nl')}` : 'Niet verbonden') +
+    (Auth.canRefresh() ? ' · blijft ingelogd' : ' · zonder client secret') + ` · ${items.length.toLocaleString('nl')} bestanden in de index` +
+    (swOk ? '' : ' · service worker niet actief'); };
+$('#setClose').onclick = () => { $('#settings').hidden = true; };
+$('#setAuto').onchange = e => LS.set('lb_auto', e.target.checked);
+$('#setSaveSecret').onclick = () => { const v = $('#setSecret').value.trim(); if (!v) { toast('Plak eerst het client secret'); return; } LS.set('lb_secret', v); Auth.login(); };
+$('#setDelSecret').onclick = () => { LS.del('lb_secret'); LS.del('lb_rt'); toast('Client secret gewist'); $('#setBtn').onclick(); };
+$('#setReindex').onclick = async () => { $('#settings').hidden = true; await start(true); };
+$('#setSync').onclick = () => sync().then(() => toast('Gesynchroniseerd')).catch(e => toast('Synchroniseren mislukt: ' + e.message, 5000));
+$('#setLogin').onclick = () => Auth.login();
+$('#setLogout').onclick = () => Auth.logout();
+function diag(m) { $('#setDiag').textContent += m + '\n'; }
+
+function needLoginBanner() {
+  if (document.querySelector('.login')) return;
+  const d = document.createElement('div');
+  d.className = 'login';
+  d.innerHTML = '<p class="small">Je verbinding met Google Drive is verlopen.</p><button>Opnieuw verbinden</button>';
+  d.querySelector('button').onclick = () => Auth.login();
+  view.prepend(d);
+}
+
+/* ---------------- opstarten ---------------- */
+let swOk = false;
+const DEV = location.hostname === 'localhost' && new URLSearchParams(location.search).has('dev');
+async function start(forceIndex) {
+  if (DEV) { // alleen lokaal testen van de weergave: index van schijf, geen Drive
+    const r = await fetch('../luisterapp-index/' + CFG.indexName);
+    buildModel(JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()));
+    render(); return;
+  }
+  if (!CFG.clientId) { view.innerHTML = '<p class="msg">Nog niet ingesteld: vul de client-ID in config.js in.</p>'; return; }
+  if (!Auth.token() && !Auth.canRefresh()) {
+    view.innerHTML = '<div class="login"><h2>Luisterbieb</h2><p class="small">Verbind met je Google Drive om je bibliotheek te openen.</p><button id="loginBtn">Verbinden met Google</button></div>';
+    $('#loginBtn').onclick = () => Auth.login();
+    return;
+  }
+  view.innerHTML = '<p class="msg">Bibliotheek laden…</p>';
+  try {
+    const idx = await loadIndex(forceIndex);
+    buildModel(idx);
+  } catch (e) {
+    if (e instanceof NeedLogin) { LS.del('lb_at'); return start(); }
+    view.innerHTML = `<p class="msg">Kon de index niet laden.<br><span class="small">${esc(e.message || e)}</span></p>`;
+    return;
+  }
+  sync().then(() => { if (tab === 'fav' || tab === 'recent') render(); }).catch(e => console.warn('sync', e));
+  const cur = LS.get('lb_cur');
+  const it = cur && itemById.get(cur.id);
+  if (it && !player.item) play(it, folderQueue(it), false);
+  render();
+}
+
+(async () => {
+  await Auth.handleRedirect();
+  try { swOk = await setupSW(); } catch (e) { console.warn('sw', e); swOk = false; }
+  await start(false);
+})();
