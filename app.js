@@ -534,10 +534,15 @@ function nextTrack() { const nx = nextInQueue(); if (nx) play(nx, player.queue, 
 let tab = 'search', browsePath = '', narrSel = null, limit = 150;
 const filt = { topic: null, tags: new Set(), kind: 'a', dur: null, sort: LS.get('lb_sort', 'rel') };
 const DURS = [['d10', '≤ 10 min', 0, 600], ['d20', '10–20 min', 600, 1200], ['d40', '20–40 min', 1200, 2400], ['d60', '40–60 min', 2400, 3600], ['dlong', '> 1 uur', 3600, 1e9]];
-const SORTS = [['rel', 'Relevantie'], ['az', 'Titel A–Z'], ['short', 'Kortst eerst'], ['long', 'Langst eerst'], ['score', 'Beste score']];
+const SORTS = [['rel', 'Beste match'], ['az', 'A–Z'], ['short', 'Kortst'], ['long', 'Langst'], ['score', 'Score']];
 const nf = { sort: LS.get('lb_nsort', 'count'), fav: false, rated: false, min: 0 };
-const NSORTS = [['count', 'Aantal verhalen'], ['az', 'Naam A–Z'], ['score', 'Score']];
+const NSORTS = [['count', 'Meeste'], ['az', 'A–Z'], ['score', 'Score']];
 const NMINS = [0, 5, 10, 25, 50, 100];
+/* knop "⇅ Sort" met daaronder onzichtbaar de keuzelijst: tikken opent de keuzes van de iPhone */
+function sortBtn(id, opts, cur) {
+  const l = (opts.find(o => o[0] === cur) || opts[0])[1];
+  return `<label class="sortbtn" title="Sorteren">⇅ ${esc(l)}${sortSelect(id, opts, cur)}</label>`;
+}
 function sortSelect(id, opts, cur) { return `<select id="${id}" class="sel">${opts.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('')}</select>`; }
 function scoreKey(v) { return v === -1 ? -2 : v; }
 const view = $('#view');
@@ -585,7 +590,8 @@ function narrRow(n, c) {
   return `<li data-narr="${esc(n)}" class="${rateOf(k) === -1 ? 'bad' : ''}"><span class="ic">🎙</span><div class="tx"><b>${esc(n)}</b><small>${[rateBadge(k), c + ' verhalen'].filter(Boolean).join(' — ')}</small></div>` +
     `<button class="fav ${isFav(k) ? 'on' : ''}" data-fav="${esc(k)}">${isFav(k) ? '♥' : '♡'}</button></li>`;
 }
-function shuffleBtn(ctx, label) {
+function shuffleBtn(ctx, label, compact) {
+  if (compact) return `<button class="shuf" data-shuffle="${esc(ctx)}">${label}</button>`;
   const m = LS.get('lb_shufmode', 'book') === 'story' ? 'losse verhalen' : 'per boek';
   return `<button class="shuf" data-shuffle="${esc(ctx)}">${label || '🔀 Shuffle'} <span class="cnt">(${m})</span></button>`;
 }
@@ -726,7 +732,7 @@ function renderSearch() {
   h += '<div class="chips">' + [...filt.tags].map(t => `<button class="chip on" data-tag="${esc(t)}">${esc(tagName(t))} ✕</button>`).join('') +
     avail.map(([t, c]) => `<button class="chip" data-tag="${esc(t)}">${esc(tagName(t))} <span class="cnt">${c.toLocaleString('nl')}</span></button>`).join('') + '</div>';
   // derde rij: overige filters en sorteren
-  h += '<div class="chips">' + sortSelect('sortSel', SORTS, filt.sort) +
+  h += '<div class="chips">' +
     [['a', '🎧 Audio'], ['b', '📖 Boeken'], ['v', '🎬 Video'], ['all', 'Alles']].map(([k, l]) => `<button class="chip ${filt.kind === k ? 'on' : ''}" data-kind="${k}">${l}</button>`).join('') +
     (!hasDur ? [] : DURS).map(([k, l]) => `<button class="chip ${filt.dur === k ? 'on' : ''}" data-dur="${k}">⏱ ${l}</button>`).join('') + '</div>';
   if (!q && !filt.tags.size && !filt.topic && !filt.dur) {
@@ -741,7 +747,7 @@ function renderSearch() {
     const fs = folders.filter(f => f.p && f.parts[0] !== '5 GWA' && f.items.length && fold(f.name).includes(fq) && (!filt.topic || f.parts[0] === filt.topic)).slice(0, 12);
     if (fs.length) h += '<div class="hdr"><h3>Mappen</h3></div>' + listHTML(fs, folderRow);
   }
-  h += `<div class="hdr"><h3>Bestanden <span class="small">${res.length.toLocaleString('nl')}</span></h3>${res.length ? shuffleBtn('search') : ''}</div>`;
+  h += `<div class="hdr"><h3>Bestanden <span class="small">${res.length.toLocaleString('nl')}</span></h3><div class="hbtns">${res.length ? shuffleBtn('search', '🔀 Shuffle', true) : ''}${sortBtn('sortSel', SORTS, filt.sort)}</div></div>`;
   h += res.length ? itemsHTML(res, limit) : '<p class="msg">Niets gevonden.</p>';
   view.innerHTML = h;
   lastList = res;
@@ -795,7 +801,7 @@ function renderNarr() {
   if (nf.sort === 'az') arr.sort((a, b) => coll.compare(a[0], b[0]));
   else if (nf.sort === 'score') arr.sort((a, b) => sc(b[0]) - sc(a[0]) || b[1] - a[1]);
   else arr.sort((a, b) => b[1] - a[1] || coll.compare(a[0], b[0]));
-  let h = '<div class="chips">' + sortSelect('nsortSel', NSORTS, nf.sort) +
+  let h = '<div class="chips">' + sortBtn('nsortSel', NSORTS, nf.sort) +
     `<button class="chip ${nf.fav ? 'on' : ''}" data-nf="fav">♥ Favorieten</button>` +
     `<button class="chip ${nf.rated ? 'on' : ''}" data-nf="rated">★ Met score</button></div>`;
   h += '<div class="chips">' + NMINS.map(m => `<button class="chip ${nf.min === m ? 'on' : ''}" data-nmin="${m}">${m ? m + '+ verhalen' : 'Alle aantallen'}</button>`).join('') + '</div>';

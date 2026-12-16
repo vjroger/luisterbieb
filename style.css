@@ -75,6 +75,11 @@ ul.list li.r2 > .tx { grid-area: tx; }
 ul.list li.r2 > .btns { grid-area: btns; }
 ul.list li.r2 > .meta { grid-area: meta; min-width: 0; }
 ul.list li.r2 > .meta:empty { display: none; }
+.hdr .hbtns { display: flex; gap: 6px; flex-wrap: nowrap; justify-content: flex-end; flex: none; }
+.hdr h3 { white-space: nowrap; }
+label.sortbtn { position: relative; display: inline-flex; align-items: center; gap: 4px; background: var(--bg3); color: var(--fg); border-radius: 16px; padding: 6px 12px; font-size: 14px; white-space: nowrap; cursor: pointer; }
+label.sortbtn select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+label.sortbtn .cnt { color: var(--mut); font-size: 12px; }
 ul.list li .meta { font-size: 13px; line-height: 1.35; color: var(--mut); }
 /* één regel; stukjes die niet passen schuiven naar een tweede regel die onzichtbaar is */
 ul.list li .meta .pcs { display: flex; flex-wrap: wrap; height: 1.35em; overflow: hidden; }
