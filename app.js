@@ -204,6 +204,7 @@ function folderLabel(f) {
   return c === f ? f.name : c.name + ' – ' + f.name;
 }
 // submappen van Better sex als één woord
+const LAST = new Set(['Romance', 'Tantra']);  // minder belangrijk: achteraan in de rij
 const SEXO = { 'Anal': 'Anaal', 'Games, fantasy & roleplay': 'Fantasie', 'Massage': 'Massage', 'Oral': 'Oraal', 'Orgasm, G-spot & ejaculation': 'Orgasme', 'Positions & Kama Sutra': 'Standjes', 'Prostate & pegging': 'Prostaat', 'Relationship, communication & general': 'Relatie', 'Stamina & erection': 'Stamina', 'Tantra & taoism': 'Tantra' };
 function addSubjectTags(tags, P, title) {
   const have = new Set(tags.map(t => t.toLowerCase()));
@@ -672,7 +673,7 @@ function renderSearch() {
   const tc = new Map();
   for (const it of res) for (const t of it.tags) { const k = t.toLowerCase(); if (!filt.tags.has(k)) tc.set(k, (tc.get(k) || 0) + 1); }
   const topicNames = new Set(topics.map(t => topicLabel(t).toLowerCase()));
-  const avail = [...tc.entries()].filter(([t, c]) => (c < res.length || res.length < 3) && !(!filt.topic && topicNames.has(tagName(t).toLowerCase()))).sort((a, b) => b[1] - a[1]).slice(0, 50);
+  const avail = [...tc.entries()].filter(([t, c]) => (c < res.length || res.length < 3) && !(!filt.topic && topicNames.has(tagName(t).toLowerCase()))).sort((a, b) => (LAST.has(tagName(a[0])) - LAST.has(tagName(b[0]))) || b[1] - a[1]).slice(0, 50);
   h += '<div class="chips">' + [...filt.tags].map(t => `<button class="chip on" data-tag="${esc(t)}">${esc(tagName(t))} ✕</button>`).join('') +
     avail.map(([t, c]) => `<button class="chip" data-tag="${esc(t)}">${esc(tagName(t))} <span class="cnt">${c.toLocaleString('nl')}</span></button>`).join('') + '</div>';
   // derde rij: overige filters en sorteren
