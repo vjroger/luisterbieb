@@ -19,7 +19,11 @@ const fmtT = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s 
 const fmtMB = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(0.1, b / 1e6).toFixed(b < 1e7 ? 1 : 0) + ' MB';
 const fmtDur = s => s >= 3600 ? Math.floor(s / 3600) + ' u ' + String(Math.round(s % 3600 / 60)).padStart(2, '0') : Math.max(1, Math.round(s / 60)) + ' min';
 let toastT;
-function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms); }
+function toast(msg, ms = 2600, action) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT);
+  if (action) { const b = document.createElement('button'); b.textContent = action[0]; b.className = 'undo'; b.onclick = () => { t.hidden = true; action[1](); }; t.append(' ', b); }
+  toastT = setTimeout(() => t.hidden = true, ms);
+}
 function rand(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a); }
 function b64url(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 
@@ -281,6 +285,7 @@ function makeGroup(key, title, f, list) {
   groups.set(key, g);
 }
 const openGroups = new Set();
+let showBadList = false;
 function grouping() { return LS.get('lb_group', true); }
 function groupResume(g) {
   return g.items.find(x => S.pos[x.id] && !S.pos[x.id].done) || g.items.find(x => !(S.pos[x.id] || {}).done) || g.items[0];
@@ -328,8 +333,9 @@ function hideBagger() { return !LS.get('lb_showbad', false); }
 function listened(it) { const p = S.pos[it.id]; return !!p && (p.done || p.t > 60); }
 function starsHTML(key) {
   const v = rateOf(key);
-  return '<span class="rate">' + [1, 2, 3, 4, 5].map(n => `<button class="star ${v >= n ? 'on' : ''}" data-rate="${esc(key)}|${n}">${v >= n ? '★' : '☆'}</button>`).join('') +
-    `<button class="thumb ${v === -1 ? 'on' : ''}" data-rate="${esc(key)}|-1" title="Bagger">👎</button></span>`;
+  // 👎 bewust ver van de sterren, op een eigen regel en met tekst
+  return '<span class="ratewrap"><span class="rate">' + [1, 2, 3, 4, 5].map(n => `<button class="star ${v >= n ? 'on' : ''}" data-rate="${esc(key)}|${n}">${v >= n ? '★' : '☆'}</button>`).join('') +
+    `</span><button class="thumb ${v === -1 ? 'on' : ''}" data-rate="${esc(key)}|-1">${v === -1 ? '👎 Bagger (tik om op te heffen)' : '👎 Bagger'}</button></span>`;
 }
 function rateBadge(key) { const v = rateOf(key); return v === -1 ? '👎' : v > 0 ? '★'.repeat(v) : ''; }
 let dirty = false, syncT = null, stateFileId = LS.get('lb_sfid');
@@ -733,6 +739,14 @@ function renderFav() {
   if (ns.length) h += '<div class="hdr"><h3>Vertellers</h3></div>' + listHTML(ns, n => narrRow(n, narrators.get(n) || 0));
   if (fs.length) h += '<div class="hdr"><h3>Mappen en boeken</h3></div>' + listHTML(fs, folderRow);
   if (is.length) h += '<div class="hdr"><h3>Verhalen</h3></div>' + itemsHTML(is, 1e9);
+  // alles wat je als bagger hebt gemarkeerd, met een knop om het terug te zetten
+  const bad = Object.entries(S.rate).filter(([, r]) => r.v === -1).sort((a, b) => b[1].at - a[1].at).map(([k]) => k);
+  if (bad.length) {
+    const lbl = k => k.startsWith('N:') ? '🎙 ' + k.slice(2) : k.startsWith('G:') ? '📚 ' + ((groups.get(k.slice(2)) || {}).title || '?') :
+      '🎧 ' + ((itemById.get(k) || {}).title || '?');
+    h += `<div class="hdr"><h3>👎 Bagger <span class="small">${bad.length}</span></h3><button class="shuf" data-togglebad="1">${showBadList ? 'Verbergen' : 'Tonen'}</button></div>`;
+    if (showBadList) h += `<ul class="list">${bad.map(k => `<li class="bad-li"><div class="tx"><b>${esc(lbl(k))}</b></div><button class="shuf" data-unbad="${esc(k)}">Terugzetten</button></li>`).join('')}</ul>`;
+  }
   view.innerHTML = h; lastList = is;
 }
 
@@ -792,8 +806,10 @@ let seeking = false;
 
 /* ---------------- gebeurtenissen ---------------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-shufgrp],[data-grp],[data-playgrp],[data-unrecentg],[data-dur],[data-nf],[data-nmin],[data-unrecent],[data-clearrecent],[data-rate],[data-shuffle],[data-fav],[data-it],[data-folder],[data-narr],[data-more],[data-topic],[data-tag],[data-chip],[data-playfolder]');
+  const t = e.target.closest('[data-togglebad],[data-unbad],[data-shufgrp],[data-grp],[data-playgrp],[data-unrecentg],[data-dur],[data-nf],[data-nmin],[data-unrecent],[data-clearrecent],[data-rate],[data-shuffle],[data-fav],[data-it],[data-folder],[data-narr],[data-more],[data-topic],[data-tag],[data-chip],[data-playfolder]');
   if (!t) return;
+  if (t.dataset.togglebad !== undefined) { showBadList = !showBadList; const y = scrollY; render(); scrollTo(0, y); return; }
+  if (t.dataset.unbad !== undefined) { S.rate[t.dataset.unbad] = { v: 0, at: Date.now() }; touch(); const y = scrollY; render(); scrollTo(0, y); toast('Teruggezet'); return; }
   if (t.dataset.shufgrp !== undefined) {
     const g = groups.get(t.dataset.shufgrp); if (!g) return;
     let q = rnd(g.items.filter(x => okItem(x) && !listened(x)));
@@ -833,9 +849,14 @@ document.addEventListener('click', e => {
     e.stopPropagation();
     const i = t.dataset.rate.lastIndexOf('|');
     const key = t.dataset.rate.slice(0, i), v = +t.dataset.rate.slice(i + 1);
+    const before = rateOf(key);
     setRate(key, v);
-    if (v === -1 && rateOf(key) === -1) toast(key.startsWith('N:') ? 'Verteller gemarkeerd als bagger: verborgen bij zoeken en shuffle' : 'Gemarkeerd als bagger: verborgen bij zoeken en shuffle', 3500);
-    if (!$('#player').hidden) renderPlayer(); else render();
+    const redraw = () => { if (!$('#player').hidden) renderPlayer(); else { const y = scrollY; render(); scrollTo(0, y); } };
+    if (v === -1 && rateOf(key) === -1) {
+      toast(key.startsWith('N:') ? 'Verteller is bagger: verborgen bij zoeken en shuffle.' : 'Bagger: verborgen bij zoeken en shuffle.', 7000,
+        ['Ongedaan maken', () => { S.rate[key] = { v: before, at: Date.now() }; touch(); redraw(); toast('Hersteld'); }]);
+    }
+    redraw();
     return;
   }
   if (t.dataset.shuffle !== undefined) { shuffle(shufflePool(t.dataset.shuffle)); return; }

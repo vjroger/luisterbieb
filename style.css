@@ -37,13 +37,15 @@ ul.list li[data-part] { padding-left: 26px; }
 ul.list li[data-part] .tx b { font-weight: 500; font-size: 14px; }
 ul.list li.subctl { justify-content: space-between; flex-wrap: wrap; cursor: default; }
 .rate-sm .rate button { font-size: 20px; padding: 2px 3px; }
-.rate-sm .rate button.thumb { font-size: 17px; margin-left: 6px; }
+.rate-sm .ratewrap { gap: 10px; }
 .caret { color: var(--mut); font-weight: 400; }
 .rate { display: inline-flex; gap: 2px; align-items: center; }
 .rate button { background: none; padding: 4px 5px; font-size: 26px; color: var(--mut); line-height: 1; }
 .rate button.star.on { color: #f5c04a; }
-.rate button.thumb { font-size: 22px; margin-left: 10px; filter: grayscale(1); opacity: .6; }
-.rate button.thumb.on { filter: none; opacity: 1; background: #5a2330; border-radius: 10px; }
+.ratewrap { display: inline-flex; flex-direction: column; align-items: center; gap: 14px; }
+.ratewrap button.thumb { font-size: 13px; padding: 5px 12px; border-radius: 14px; background: var(--bg3); color: var(--mut); }
+.ratewrap button.thumb.on { background: #6b2232; color: #fff; }
+#toast button.undo { margin-left: 8px; background: var(--acc); color: #fff; padding: 5px 10px; font-size: 14px; }
 .narrhead { text-align: center; margin: 6px 0 10px; }
 .narrhead h2 { margin-bottom: 2px; }
 button.shuf { background: var(--bg3); font-size: 14px; }
