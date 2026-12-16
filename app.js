@@ -210,7 +210,8 @@ function addSubjectTags(tags, P, title) {
   const have = new Set(tags.map(t => t.toLowerCase()));
   const add = t => { if (!have.has(t.toLowerCase())) { have.add(t.toLowerCase()); tags.push(t); } };
   if (P[0] === '2 Better sex') { if (P[1]) add(SEXO[P[1]] || P[1].split(/[ ,&]/)[0]); return; }
-  if (P[0] === '6 BDSM & bondage') add('BDSM');  // daar is de submap al het onderwerp
+  if (P[0] === '6 BDSM & bondage') add('BDSM');
+  if (P[0] === '1 Dirty talk') have.add('dirtytalk');  // daar is dat al het onderwerp  // daar is de submap al het onderwerp
   const text = title + ' ' + P.slice(1).join(' ');
   for (const [t, re] of SUBJ) if (re.test(text)) add(t);
 }
@@ -230,6 +231,7 @@ function buildModel(idx) {
   folderOf('');
   const fmap = idx.folders.map(p => folderOf(p));
   const tagCount = new Map();
+  META = idx.meta || {};
   for (const r of idx.items) {
     const [fi, name, id, size, dur] = r;
     const script = null;
@@ -253,9 +255,14 @@ function buildModel(idx) {
     else { subject = P.slice(1).join(' / '); }
     const kind = AUD.has(ext) ? 'a' : BOOK.has(ext) ? 'b' : 'v';
     if (GENERIC.test(title)) title = folderLabel(f) + ' – ' + title;  // "1", "CD 6", "Track 03" zeggen niets zonder map
-    if (P[0] !== '5 GWA') addSubjectTags(tags, P, title);
+    // gegevens uit de catalogus: eigen regel van dit bestand, anders (zonder titel) die van de map
+    const own = META[id], m = own || META['F:' + f.p];
+    if (own && own[0]) title = own[0];
+    if (m && !narr && m[2] && P[0] !== '5 GWA') narr = m[2].split(/[;,]/)[0].trim();
+    if (P[0] !== '5 GWA') addSubjectTags(tags, P, title + ' ' + (m ? m[3] : ''));
     const it = { n: items.length, f, name, title: title || name, tags, narr, subject, group, id, size, dur: typeof dur === 'number' ? dur : 0, script, ext, kind };
-    it.hay = fold([it.title, tags.join(' '), narr, subject, P[0] || ''].join(' '));
+    if (m) { it.author = m[1]; it.year = m[4]; it.series = m[5]; it.desc = m[6]; it.cover = m[7]; }
+    it.hay = fold([it.title, name, tags.join(' '), narr, subject, P[0] || '', it.author || '', it.series || ''].join(' '));
     items.push(it);
     f.items.push(it);
     if (narr) narrators.set(narr, (narrators.get(narr) || 0) + 1);
@@ -264,6 +271,7 @@ function buildModel(idx) {
   for (const f of folders) f.items.sort((a, b) => coll.compare(a.name, b.name));
   for (const f of folders) f.children.sort((a, b) => coll.compare(a.name, b.name));
   buildGroups();
+  for (const g of groups.values()) groupMeta(g);
   (function tot(f) { f.total = f.items.length; for (const c of f.children) f.total += tot(c); return f.total; })(byPath.get(''));
   topTags = [...tagCount.entries()].filter(([, c]) => c >= 25).sort((a, b) => b[1] - a[1]).slice(0, 60).map(([t]) => t);
   topics = byPath.get('').children.map(f => f.name);
@@ -303,6 +311,13 @@ function buildGroups() {
     groups.set(g.key, g);
   }
 }
+let META = {};
+function groupMeta(g) {  // titel, auteur en cover van een boek: uit de catalogus (map-regel) of van een van de delen
+  const m = META['F:' + g.f.p];
+  if (m) { if (m[0]) g.title = m[0]; g.author = m[1]; if (!g.narr && m[2]) g.narr = m[2].split(/[;,]/)[0].trim(); g.cover = m[7]; g.desc = m[6]; g.year = m[4]; }
+  if (!g.cover) g.cover = (g.items.find(i => i.cover) || {}).cover;
+  if (!g.author) g.author = (g.items.find(i => i.author) || {}).author;
+}
 function makeGroup(key, title, f, list) {
   list.sort((a, b) => coll.compare(a.name, b.name));
   const narrs = new Set(list.map(i => i.narr));
@@ -324,7 +339,7 @@ function groupRow(g) {
   const sub = [rateBadge(k), g.items.length + ' delen', g.dur ? '⏱ ' + fmtDur(g.dur) : fmtMB(g.size), heard ? `${heard}/${g.items.length} beluisterd` : ''].filter(Boolean).join(' — ');
   const narr = g.narr && tab !== 'narr' ? `<span class="who" data-narr="${esc(g.narr)}">🎙 ${esc(g.narr)}</span>` : '';
   const cur = player.item && player.item.g === g;
-  let h = `<li data-grp="${esc(g.key)}" class="grp${cur ? ' cur' : ''}"><span class="ic">${open ? '📖' : '📚'}</span><div class="tx"><b>${esc(g.title)} <span class="caret">${open ? '▾' : '▸'}</span></b>${narr}<small>${esc(sub)}</small>` +
+  let h = `<li data-grp="${esc(g.key)}" class="grp${cur ? ' cur' : ''}">${icon(open ? '📖' : '📚', g.cover)}<div class="tx"><b>${esc(g.title)} <span class="caret">${open ? '▾' : '▸'}</span></b>${g.author ? `<span class="by">${esc(g.author)}</span>` : ''}${narr}<small>${esc(sub)}</small>` +
     (heard ? `<div class="prog"><div style="width:${(heard / g.items.length * 100).toFixed(1)}%"></div></div>` : '') +
     `</div>${tab === 'recent' ? `<button class="fav" data-unrecentg="${esc(g.key)}" title="Uit deze lijst halen">✕</button>` : ''}` +
     `<button class="fav" data-playgrp="${esc(g.key)}" title="Afspelen">▶︎</button>` +
@@ -489,7 +504,8 @@ function savePos(force, done) {
 function updateMeta() {
   const it = player.item; if (!it || !('mediaSession' in navigator)) return;
   navigator.mediaSession.metadata = new MediaMetadata({ title: it.title, artist: it.narr || it.f.name, album: it.subject || it.f.name,
-    artwork: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] });
+    artwork: (it.cover || (it.g && it.g.cover)) ? [{ src: new URL(coverURL(it.cover || it.g.cover), location.href).href, type: 'image/jpeg' }] :
+      [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] });
   const ms = navigator.mediaSession;
   const set = (a, f) => { try { ms.setActionHandler(a, f); } catch (e) {} };
   set('play', () => audio.play()); set('pause', () => audio.pause());
@@ -515,13 +531,21 @@ const view = $('#view');
 const stack = [];
 
 function progOf(it) { const p = S.pos[it.id]; if (!p || !p.d) return null; return p.done ? 1 : p.t / p.d; }
+/* cover (via de service worker, die hem één keer van Drive haalt en verkleind bewaart); lukt dat niet, dan blijft het icoon staan */
+let coverURL = id => 'thumb/' + id;
+function icon(ic, cover) {
+  if (!cover) return `<span class="ic">${ic}</span>`;
+  return `<span class="ic hc">${ic}<img loading="lazy" decoding="async" alt="" src="${coverURL(cover)}" onerror="this.remove()"></span>`;
+}
 function itemRow(it) {
   const pr = progOf(it);
   const ic = it.kind === 'a' ? (pr === 1 ? '✓' : '🎧') : it.kind === 'b' ? '📖' : '🎬';
   const sub = [rateBadge(it.id), it.dur ? '⏱ ' + fmtDur(it.dur) : '', it.tags.slice(0, 4).join(' · '), it.dur ? '' : fmtMB(it.size)].filter(Boolean).join(' — ');
   const nk = 'N:' + it.narr;
   const narr = it.narr && tab !== 'narr' ? `<span class="who" data-narr="${esc(it.narr)}">🎙 ${esc(it.narr)}${isFav(nk) ? ' ♥' : ''}${rateOf(nk) === -1 ? ' 👎' : ''}</span>` : '';
-  return `<li data-it="${it.n}" class="${player.item === it ? 'cur' : ''}${isBagger(it) ? ' bad' : ''}"><span class="ic">${ic}</span><div class="tx"><b>${esc(it.title)}</b>${narr}<small>${esc(sub)}</small>` +
+  const cov = it.g && grouping() ? '' : it.cover;  // hoofdstukken binnen een boek: geen herhaalde cover
+  const by = it.author && !(it.g && grouping()) ? `<span class="by">${esc(it.author)}</span>` : '';
+  return `<li data-it="${it.n}" class="${player.item === it ? 'cur' : ''}${isBagger(it) ? ' bad' : ''}">${icon(ic, cov)}<div class="tx"><b>${esc(it.title)}</b>${by}${narr}<small>${esc(sub)}</small>` +
     (pr !== null && pr < 1 ? `<div class="prog"><div style="width:${(pr * 100).toFixed(1)}%"></div></div>` : '') +
     `</div>${tab === 'recent' ? `<button class="fav" data-unrecent="${esc(it.id)}" title="Uit deze lijst halen">✕</button>` : ''}` +
     `<button class="fav ${isFav(it.id) ? 'on' : ''}" data-fav="${esc(it.id)}">${isFav(it.id) ? '♥' : '♡'}</button></li>`;
@@ -807,6 +831,11 @@ function renderPlayer() {
   $('#miniTitle').textContent = it.title; $('#miniSub').textContent = it.narr || it.f.name;
   $('#miniPlay').textContent = playing ? '❚❚' : '▶︎'; $('#plPlay').textContent = playing ? '❚❚' : '▶︎';
   $('#plTitle').textContent = it.title;
+  const g = it.g, cover = it.cover || (g && g.cover), desc = it.desc || (g && g.desc);
+  const pc = $('#plCover');
+  if (cover) { const u = coverURL(cover); if (pc.getAttribute('src') !== u) { pc.src = u; pc.onerror = () => pc.hidden = true; } pc.hidden = false; } else { pc.hidden = true; pc.removeAttribute('src'); }
+  $('#plInfo').textContent = [g && g.title !== it.title ? '📚 ' + g.title : '', it.author || (g && g.author) || '', it.series || '', it.year || (g && g.year) || ''].filter(Boolean).join(' · ');
+  $('#plDescW').hidden = !desc; $('#plDesc').textContent = desc || '';
   const nk = 'N:' + it.narr;
   $('#plNarrRow').hidden = !it.narr;
   $('#plNarr').textContent = it.narr ? '🎙 ' + it.narr + (rateOf(nk) === -1 ? ' 👎' : rateOf(nk) > 0 ? ' ' + '★'.repeat(rateOf(nk)) : '') : '';
@@ -983,7 +1012,7 @@ let swOk = false;
 const DEV = location.hostname === 'localhost' && new URLSearchParams(location.search).has('dev');
 async function start(forceIndex) {
   if (DEV) { // alleen lokaal testen van de weergave: index van schijf, geen Drive
-    const r = await fetch('../luisterapp-index/' + CFG.indexName);
+    const r = await fetch('../luisterapp-index/' + (new URLSearchParams(location.search).get('idx') || CFG.indexName));
     buildModel(JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()));
     render(); return;
   }

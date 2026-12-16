@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Luisterbieb">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <title>Luisterbieb</title>
 </head>
 <body>
@@ -42,11 +42,14 @@
 <section id="player" class="sheet" hidden>
   <button id="plClose" class="icon" aria-label="Sluiten">⌄</button>
   <div class="art">🎧</div>
+  <img id="plCover" alt="" hidden>
   <h2 id="plTitle"></h2>
+  <p id="plInfo" class="small"></p>
   <div id="plNarrRow" class="ctrl"><span id="plNarr" class="link"></span><button id="plNarrFav" class="icon">♡</button></div>
   <div id="plRate" class="ctrl"></div>
   <p id="plFolder" class="link small"></p>
   <p id="plTags" class="small"></p>
+  <details id="plDescW" hidden><summary>Over dit boek</summary><p id="plDesc"></p></details>
   <input id="plSeek" type="range" min="0" max="1000" value="0" step="1">
   <div class="times"><span id="plCur">0:00</span><span id="plDur">0:00</span></div>
   <div class="ctrl">
@@ -98,7 +101,7 @@
 
 <div id="toast" hidden></div>
 <audio id="audio" preload="metadata" playsinline></audio>
-<script src="config.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

@@ -1,9 +1,10 @@
 /* Luisterbieb service worker: app offline starten + audio van Google Drive streamen met het inlogtoken. */
-const VERSION = 'lb-7';
+const VERSION = 'lb-8';
 const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const MIME = { mp3: 'audio/mpeg', m4a: 'audio/mp4', m4b: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac',
   ogg: 'audio/ogg', opus: 'audio/ogg', webm: 'audio/webm' };
 
+const KEEP = ['lb-data', 'lb-thumbs'];  // index en covers blijven bewaard bij een app-update
 let tok = null, tokExp = 0;
 
 self.addEventListener('install', e => {
@@ -11,7 +12,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith('lb-') && k !== VERSION) await caches.delete(k);
+    for (const k of await caches.keys()) if (k.startsWith('lb-') && k !== VERSION && !KEEP.includes(k)) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -24,6 +25,8 @@ self.addEventListener('fetch', e => {
   if (u.origin !== location.origin) return;
   const m = u.pathname.match(/\/stream\/([^/]+)\/(\d+)\/([^/]+)$/);
   if (m) { e.respondWith(stream(e.request, m[1], +m[2], decodeURIComponent(m[3]))); return; }
+  const th = u.pathname.match(/\/thumb\/([\w-]+)$/);
+  if (th) { e.respondWith(thumb(th[1])); return; }
   if (e.request.method !== 'GET') return;
   // app-bestanden: eerst netwerk (updates), anders uit de cache
   e.respondWith((async () => {
@@ -89,4 +92,35 @@ async function stream(req, id, size, name) {
     return new Response(r.body, { status: r.status, statusText: r.statusText, headers: H });
   }
   return new Response('geen toegang', { status: 401 });
+}
+
+// cover-afbeelding van Drive, één keer ophalen en daarna uit de cache
+async function thumb(id) {
+  const c = await caches.open('lb-thumbs');
+  const key = new Request('./thumb/' + id);
+  const hit = await c.match(key);
+  if (hit) return hit;
+  for (let a = 0; a < 2; a++) {
+    const t = await getToken(a > 0);
+    if (!t) return new Response('', { status: 401 });
+    let r;
+    try { r = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?alt=media', { headers: { Authorization: 'Bearer ' + t } }); }
+    catch (err) { return new Response('', { status: 504 }); }
+    if ((r.status === 401 || r.status === 403) && a === 0) continue;
+    if (!r.ok) return new Response('', { status: r.status });
+    let blob = await r.blob();
+    try {  // verkleinen tot 240 px breed: de originelen zijn ~220 KB per stuk
+      const bm = await createImageBitmap(blob);
+      const w = 360, h = Math.round(bm.height * w / bm.width);
+      if (bm.width > w) {
+        const cv = new OffscreenCanvas(w, h);
+        cv.getContext('2d').drawImage(bm, 0, 0, w, h);
+        blob = await cv.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
+      }
+    } catch (err) { /* geen OffscreenCanvas: dan het origineel bewaren */ }
+    const resp = new Response(blob, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'max-age=31536000' } });
+    await c.put(key, resp.clone());
+    return resp;
+  }
+  return new Response('', { status: 401 });
 }
