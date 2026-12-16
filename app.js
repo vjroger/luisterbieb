@@ -336,7 +336,7 @@ function groupRow(g) {
   const k = 'G:' + g.key;
   const heard = g.items.filter(x => (S.pos[x.id] || {}).done).length;
   const open = openGroups.has(g.key);
-  const sub = [rateBadge(k), g.items.length + ' delen', g.dur ? '⏱ ' + fmtDur(g.dur) : fmtMB(g.size), heard ? `${heard}/${g.items.length} beluisterd` : ''].filter(Boolean).join(' — ');
+  const sub = [rateBadge(k), '☰ ' + g.items.length, g.dur ? '⏱ ' + fmtDur(g.dur) : fmtMB(g.size), heard ? `✓ ${heard}/${g.items.length}` : ''].filter(Boolean).join(' — ');
   const narr = g.narr && tab !== 'narr' ? `<span class="who" data-narr="${esc(g.narr)}">🎙 ${esc(g.narr)}</span>` : '';
   const cur = player.item && player.item.g === g;
   let h = `<li data-grp="${esc(g.key)}" class="grp r2${cur ? ' cur' : ''}">${icon(open ? '📖' : '📚', g.cover)}<div class="tx"><b>${esc(g.title)} <span class="caret">${open ? '▾' : '▸'}</span></b></div>` +
