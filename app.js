@@ -254,6 +254,9 @@ function buildModel(idx) {
     } else if (P[0] === '5 GWA') { group = P[1] || ''; subject = P[2] || ''; }
     else { subject = P.slice(1).join(' / '); }
     const kind = AUD.has(ext) ? 'a' : BOOK.has(ext) ? 'b' : 'v';
+    // door AI voorgelezen e-books (Gemini: Kokoro af_nicole voor Engels, edge-tts Dena voor NL): audio in een Books/Boeken-map, of de stemnaam in de naam
+    if (kind === 'a' && (/af_nicole|kokoro|dena ?neural/i.test(name + ' ' + f.p) || P.some(p => /^(books|boeken)$/i.test(p))))
+      narr = P[0] === '4 Erotiek NL' || /dena/i.test(name + ' ' + f.p) ? 'Dena (AI)' : 'af_nicole (AI)';
     if (GENERIC.test(title)) title = folderLabel(f) + ' – ' + title;  // "1", "CD 6", "Track 03" zeggen niets zonder map
     // gegevens uit de catalogus: eigen regel van dit bestand, anders (zonder titel) die van de map
     const own = META[id], m = own || META['F:' + f.p];
