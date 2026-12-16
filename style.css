@@ -62,7 +62,25 @@ ul.list li { display: flex; align-items: center; gap: 8px; padding: 9px 4px; bor
 ul.list li .ic { flex: none; width: 26px; text-align: center; font-size: 18px; }
 ul.list li .ic.hc { position: relative; width: 44px; height: 44px; line-height: 44px; }
 ul.list li .ic.hc img { position: absolute; inset: 0; width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: var(--bg3); }
-ul.list li .tx .by { display: block; font-size: 13px; color: var(--mut); margin-top: 2px; }
+ul.list li .tx .ln { display: block; font-size: 13px; color: var(--mut); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ul.list li .tx .ln .who { margin-top: 0; padding: 0; }
+ul.list li .tx > b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+ul.list li .btns { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0; }
+ul.list li .btns .fav { padding: 2px 6px; font-size: 19px; line-height: 1.2; }
+ul.list li { padding-top: 6px; padding-bottom: 6px; }
+/* rij in twee lagen: cover | titel | ♡ ▶︎ en daaronder over de volle breedte schrijver, verteller, duur, onderwerp */
+ul.list li.r2 { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "ic tx btns" "meta meta meta"; column-gap: 10px; row-gap: 2px; align-items: center; }
+ul.list li.r2 > .ic { grid-area: ic; }
+ul.list li.r2 > .tx { grid-area: tx; }
+ul.list li.r2 > .btns { grid-area: btns; }
+ul.list li.r2 > .meta { grid-area: meta; min-width: 0; }
+ul.list li.r2 > .meta:empty { display: none; }
+ul.list li .meta { font-size: 13px; line-height: 1.35; color: var(--mut); }
+ul.list li .meta .ln { display: inline; }
+ul.list li .meta .who { margin: 0; padding: 0; display: inline; color: var(--acc2); font-size: 13px; }
+ul.list li .meta small { display: inline; color: var(--mut); font-size: 13px; overflow-wrap: anywhere; }
+ul.list li .meta .ln + small::before { content: ' · '; }
+ul.list li[data-part].r2 { padding-left: 26px; }
 #plCover { display: block; width: 200px; max-width: 60vw; aspect-ratio: 1; object-fit: cover; border-radius: 10px; margin: 4px auto 12px; box-shadow: 0 6px 24px #0008; }
 #plInfo { text-align: center; margin-top: -4px; }
 #plDescW { margin: 8px 0; font-size: 14px; color: var(--mut); }

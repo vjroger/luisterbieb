@@ -339,11 +339,12 @@ function groupRow(g) {
   const sub = [rateBadge(k), g.items.length + ' delen', g.dur ? '⏱ ' + fmtDur(g.dur) : fmtMB(g.size), heard ? `${heard}/${g.items.length} beluisterd` : ''].filter(Boolean).join(' — ');
   const narr = g.narr && tab !== 'narr' ? `<span class="who" data-narr="${esc(g.narr)}">🎙 ${esc(g.narr)}</span>` : '';
   const cur = player.item && player.item.g === g;
-  let h = `<li data-grp="${esc(g.key)}" class="grp${cur ? ' cur' : ''}">${icon(open ? '📖' : '📚', g.cover)}<div class="tx"><b>${esc(g.title)} <span class="caret">${open ? '▾' : '▸'}</span></b>${g.author ? `<span class="by">${esc(g.author)}</span>` : ''}${narr}<small>${esc(sub)}</small>` +
-    (heard ? `<div class="prog"><div style="width:${(heard / g.items.length * 100).toFixed(1)}%"></div></div>` : '') +
-    `</div>${tab === 'recent' ? `<button class="fav" data-unrecentg="${esc(g.key)}" title="Uit deze lijst halen">✕</button>` : ''}` +
-    `<button class="fav" data-playgrp="${esc(g.key)}" title="Afspelen">▶︎</button>` +
-    `<button class="fav ${isFav(k) ? 'on' : ''}" data-fav="${esc(k)}">${isFav(k) ? '♥' : '♡'}</button></li>`;
+  let h = `<li data-grp="${esc(g.key)}" class="grp r2${cur ? ' cur' : ''}">${icon(open ? '📖' : '📚', g.cover)}<div class="tx"><b>${esc(g.title)} <span class="caret">${open ? '▾' : '▸'}</span></b></div>` +
+    `<div class="btns">${tab === 'recent' ? `<button class="fav" data-unrecentg="${esc(g.key)}" title="Uit deze lijst halen">✕</button>` : ''}` +
+    `<button class="fav ${isFav(k) ? 'on' : ''}" data-fav="${esc(k)}">${isFav(k) ? '♥' : '♡'}</button>` +
+    `<button class="fav" data-playgrp="${esc(g.key)}" title="Afspelen">▶︎</button></div>` +
+    `<div class="meta">${metaLine(g.author, g.narr, narr)}<small>${esc(sub)}</small>` +
+    (heard ? `<div class="prog"><div style="width:${(heard / g.items.length * 100).toFixed(1)}%"></div></div>` : '') + `</div></li>`;
   if (open) h += `<li data-part="1" class="subctl"><button class="shuf" data-shufgrp="${esc(g.key)}">🔀 Hoofdstukken door elkaar</button>` +
     `<span class="rate-sm">${starsHTML(k)}</span></li>` + g.items.map(it => itemRow(it).replace('<li ', '<li data-part="1" ')).join('');
   return h;
@@ -545,11 +546,19 @@ function itemRow(it) {
   const nk = 'N:' + it.narr;
   const narr = it.narr && tab !== 'narr' ? `<span class="who" data-narr="${esc(it.narr)}">🎙 ${esc(it.narr)}${isFav(nk) ? ' ♥' : ''}${rateOf(nk) === -1 ? ' 👎' : ''}</span>` : '';
   const cov = it.g && grouping() ? '' : it.cover;  // hoofdstukken binnen een boek: geen herhaalde cover
-  const by = it.author && !(it.g && grouping()) ? `<span class="by">${esc(it.author)}</span>` : '';
-  return `<li data-it="${it.n}" class="${player.item === it ? 'cur' : ''}${isBagger(it) ? ' bad' : ''}">${icon(ic, cov)}<div class="tx"><b>${esc(it.title)}</b>${by}${narr}<small>${esc(sub)}</small>` +
-    (pr !== null && pr < 1 ? `<div class="prog"><div style="width:${(pr * 100).toFixed(1)}%"></div></div>` : '') +
-    `</div>${tab === 'recent' ? `<button class="fav" data-unrecent="${esc(it.id)}" title="Uit deze lijst halen">✕</button>` : ''}` +
-    `<button class="fav ${isFav(it.id) ? 'on' : ''}" data-fav="${esc(it.id)}">${isFav(it.id) ? '♥' : '♡'}</button></li>`;
+  const author = it.g && grouping() ? '' : it.author;
+  return `<li data-it="${it.n}" class="r2${player.item === it ? ' cur' : ''}${isBagger(it) ? ' bad' : ''}">${icon(ic, cov)}<div class="tx"><b>${esc(it.title)}</b></div>` +
+    `<div class="btns">${tab === 'recent' ? `<button class="fav" data-unrecent="${esc(it.id)}" title="Uit deze lijst halen">✕</button>` : ''}` +
+    `<button class="fav ${isFav(it.id) ? 'on' : ''}" data-fav="${esc(it.id)}">${isFav(it.id) ? '♥' : '♡'}</button>` +
+    (it.kind === 'a' ? `<button class="fav" data-it="${it.n}" title="Afspelen">▶︎</button>` : it.kind === 'b' ? `<button class="fav" data-it="${it.n}" title="Lezen / voorlezen">🗣</button>` : '') +
+    `</div><div class="meta">${metaLine(author, it.narr, narr)}<small>${esc(sub)}</small>` +
+    (pr !== null && pr < 1 ? `<div class="prog"><div style="width:${(pr * 100).toFixed(1)}%"></div></div>` : '') + `</div></li>`;
+}
+/* auteur en verteller op één regel; is de auteur zelf de verteller, dan maar één keer */
+function metaLine(author, narrName, narrHTML) {
+  const a = author && fold(author) !== fold(narrName || '') ? `<span class="by">${esc(author)}</span>` : '';
+  if (!a && !narrHTML) return '';
+  return `<span class="ln">${a}${a && narrHTML ? ' · ' : ''}${narrHTML}</span>`;
 }
 function folderRow(f) {
   const k = 'F:' + f.p;
