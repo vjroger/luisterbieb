@@ -1,5 +1,5 @@
 /* Luisterbieb service worker: app offline starten + audio van Google Drive streamen met het inlogtoken. */
-const VERSION = 'lb-3';
+const VERSION = 'lb-4';
 const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const MIME = { mp3: 'audio/mpeg', m4a: 'audio/mp4', m4b: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac',
   ogg: 'audio/ogg', opus: 'audio/ogg', webm: 'audio/webm' };

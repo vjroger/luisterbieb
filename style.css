@@ -35,6 +35,9 @@ ul.list li.bad { opacity: .45; }
 ul.list li.grp { background: var(--bg2); border-radius: 10px; margin-top: 2px; }
 ul.list li[data-part] { padding-left: 26px; }
 ul.list li[data-part] .tx b { font-weight: 500; font-size: 14px; }
+ul.list li.subctl { justify-content: space-between; flex-wrap: wrap; cursor: default; }
+.rate-sm .rate button { font-size: 20px; padding: 2px 3px; }
+.rate-sm .rate button.thumb { font-size: 17px; margin-left: 6px; }
 .caret { color: var(--mut); font-weight: 400; }
 .rate { display: inline-flex; gap: 2px; align-items: center; }
 .rate button { background: none; padding: 4px 5px; font-size: 26px; color: var(--mut); line-height: 1; }

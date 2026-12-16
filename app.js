@@ -258,7 +258,8 @@ function groupRow(g) {
     `</div>${tab === 'recent' ? `<button class="fav" data-unrecentg="${esc(g.key)}" title="Uit deze lijst halen">✕</button>` : ''}` +
     `<button class="fav" data-playgrp="${esc(g.key)}" title="Afspelen">▶︎</button>` +
     `<button class="fav ${isFav(k) ? 'on' : ''}" data-fav="${esc(k)}">${isFav(k) ? '♥' : '♡'}</button></li>`;
-  if (open) h += g.items.map(it => itemRow(it).replace('<li ', '<li data-part="1" ')).join('');
+  if (open) h += `<li data-part="1" class="subctl"><button class="shuf" data-shufgrp="${esc(g.key)}">🔀 Hoofdstukken door elkaar</button>` +
+    `<span class="rate-sm">${starsHTML(k)}</span></li>` + g.items.map(it => itemRow(it).replace('<li ', '<li data-part="1" ')).join('');
   return h;
 }
 /* lijst met items, waarbij delen van één boek samen één regel worden */
@@ -344,7 +345,7 @@ function folderQueue(it) { return it.f.items.filter(x => x.kind === 'a'); }
 
 function openItem(it, queue) {
   if (it.kind !== 'a') { window.open(`https://drive.google.com/file/d/${encodeURIComponent(it.id)}/view`, '_blank'); return; }
-  player.shuffle = false;
+  player.shuffle = false; player.pool = null;
   play(it, queue || folderQueue(it), true);
 }
 
@@ -463,7 +464,10 @@ function narrRow(n, c) {
   return `<li data-narr="${esc(n)}" class="${rateOf(k) === -1 ? 'bad' : ''}"><span class="ic">🎙</span><div class="tx"><b>${esc(n)}</b><small>${[rateBadge(k), c + ' verhalen'].filter(Boolean).join(' — ')}</small></div>` +
     `<button class="fav ${isFav(k) ? 'on' : ''}" data-fav="${esc(k)}">${isFav(k) ? '♥' : '♡'}</button></li>`;
 }
-function shuffleBtn(ctx, label = '🔀 Shuffle') { return `<button class="shuf" data-shuffle="${esc(ctx)}">${label}</button>`; }
+function shuffleBtn(ctx, label) {
+  const m = LS.get('lb_shufmode', 'book') === 'story' ? 'losse verhalen' : 'per boek';
+  return `<button class="shuf" data-shuffle="${esc(ctx)}">${label || '🔀 Shuffle'} <span class="cnt">(${m})</span></button>`;
+}
 function descendants(f, out = []) { for (const it of f.items) out.push(it); for (const c of f.children) descendants(c, out); return out; }
 function favPool() {
   const pool = new Set();
@@ -476,23 +480,70 @@ function favPool() {
   }
   return [...pool];
 }
-function shuffle(list) {
-  // een boek met hoofdstukken telt als één geheel: in volgorde, en overgeslagen als je eraan begonnen bent
-  const units = [], seen = new Set(), useG = grouping();
+/* shuffle-standen:
+   book  = per boek: boeken blijven heel en in volgorde, verhalen en boeken door elkaar
+   story = losse verhalen: elk hoofdstuk apart, nooit twee achter elkaar uit hetzelfde boek
+   inbook = binnen het huidige boek de hoofdstukken door elkaar
+   off   = geen shuffle */
+const SHUF_MODES = [['off', '🔀 Shuffle uit'], ['book', '🔀 Per boek'], ['story', '🔀 Losse verhalen'], ['inbook', '🔀 Binnen dit boek']];
+function rnd(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function okItem(it) { return it.kind === 'a' && !isBagger(it) && !(it.g && rateOf('G:' + it.g.key) === -1); }
+function shuffleQueue(list, mode) {
+  const useG = grouping();
+  if (mode === 'story' || !useG) {
+    const pool = rnd(list.filter(it => okItem(it) && !listened(it)));
+    // spreiden: niet twee hoofdstukken uit hetzelfde boek achter elkaar
+    for (let i = 1; i < pool.length; i++) {
+      if (pool[i].g && pool[i].g === pool[i - 1].g) {
+        const j = pool.findIndex((x, k) => k > i && (!x.g || x.g !== pool[i - 1].g));
+        if (j > 0) [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+    }
+    return { q: pool.slice(0, 1000), n: pool.length };
+  }
+  const units = [], seen = new Set();
   for (const it of list) {
-    if (it.kind !== 'a' || isBagger(it)) continue;
-    if (useG && it.g) {
+    if (!okItem(it)) continue;
+    if (it.g) {
       if (seen.has(it.g)) continue; seen.add(it.g);
-      if (it.g.items.some(listened) || rateOf('G:' + it.g.key) === -1) continue;
+      if (it.g.items.some(listened)) continue;
       units.push(it.g.items);
     } else if (!listened(it)) units.push([it]);
   }
-  if (!units.length) { toast('Alles hier heb je al beluisterd (of is bagger).', 3500); return; }
-  for (let i = units.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [units[i], units[j]] = [units[j], units[i]]; }
-  const q = units.slice(0, 300).flat();
-  player.shuffle = true;
+  rnd(units);
+  return { q: units.slice(0, 300).flat(), n: units.length };
+}
+function shuffle(list, mode) {
+  mode = mode || LS.get('lb_shufmode', 'book');
+  if (mode === 'off' || mode === 'inbook') mode = 'book';
+  const { q, n } = shuffleQueue(list, mode);
+  if (!q.length) { toast('Alles hier heb je al beluisterd (of is bagger).', 3500); return; }
+  player.shuffle = mode; player.pool = list;
   play(q[0], q, true);
-  toast(`Shuffle: ${units.length.toLocaleString('nl')} nog niet beluisterde verhalen en boeken`);
+  toast(`${mode === 'story' ? 'Losse verhalen' : 'Per boek'}: ${n.toLocaleString('nl')} nog niet beluisterd`);
+}
+/* stand wisselen vanuit de speler; het huidige bestand speelt gewoon door */
+function setShuffleMode(mode) {
+  const it = player.item; if (!it) return;
+  let q;
+  if (mode === 'off') {
+    q = it.g && grouping() ? it.g.items : folderQueue(it);
+    player.shuffle = false;
+  } else if (mode === 'inbook') {
+    if (!it.g) { toast('Dit is geen boek met hoofdstukken'); return; }
+    q = [it, ...rnd(it.g.items.filter(x => x !== it && okItem(x) && !listened(x)))];
+    player.shuffle = 'inbook';
+  } else {
+    const pool = player.pool || (it.g ? descendants(it.f.parent || it.f) : folderQueue(it));
+    const r = shuffleQueue(pool.filter(x => x !== it), mode).q;
+    // huidig boek eerst afmaken bij "per boek"
+    const rest = mode === 'book' && it.g ? it.g.items.slice(it.g.items.indexOf(it) + 1) : [];
+    q = [it, ...rest, ...r.filter(x => !rest.includes(x))];
+    player.shuffle = mode;
+    LS.set('lb_shufmode', mode);
+  }
+  player.queue = q; player.qi = q.indexOf(it);
+  renderPlayer(); showMini();
 }
 function shufflePool(ctx) {
   if (ctx === 'all') return items;
@@ -589,7 +640,9 @@ function renderBrowse() {
   } else if (f.p) {
     h += `<div class="ctrl small">${shuffleBtn('F:' + f.p, '🔀 Shuffle uit deze map')}</div>`;
   }
-  h += listHTML(f.children, folderRow) + itemsHTML(f.items, limit);
+  // een submap die zelf één boek is, tonen als boek (📚) in plaats van als map
+  const asBook = c => grouping() && !c.children.length && groups.get('F|' + c.p);
+  h += `<ul class="list">${f.children.map(c => asBook(c) ? groupRow(asBook(c)) : folderRow(c)).join('')}</ul>` + itemsHTML(f.items, limit);
   view.innerHTML = h;
   lastList = f.items;
 }
@@ -686,7 +739,12 @@ function renderPlayer() {
   $('#plSleep').textContent = sl === 0 ? 'Slaaptimer uit' : sl === -1 ? 'Stop na dit bestand' : `Stop over ${Math.max(1, Math.round((player.sleepAt - Date.now()) / 60000))} min`;
   $('#plFav').textContent = isFav(it.id) ? '♥' : '♡'; $('#plFav').classList.toggle('on', isFav(it.id));
   $('#plScript').hidden = !it.script;
-  $('#plQueue').textContent = player.shuffle ? '🔀 Shuffle: alleen nog niet beluisterde verhalen' :
+  const sm = player.shuffle || 'off';
+  $('#plShuf').textContent = (SHUF_MODES.find(m => m[0] === sm) || SHUF_MODES[0])[1];
+  $('#plShuf').classList.toggle('sel', !!player.shuffle);
+  $('#plQueue').textContent = player.shuffle === 'inbook' ? `🔀 Hoofdstukken van "${it.g ? it.g.title : ''}" door elkaar` :
+    player.shuffle === 'story' ? '🔀 Losse verhalen door elkaar, alleen nog niet beluisterd' :
+    player.shuffle ? '🔀 Per boek: boeken blijven heel, alleen nog niet beluisterd' :
     it.g && player.queue === it.g.items ? `Deel ${player.qi + 1} van ${it.g.items.length} van "${it.g.title}"` :
     player.queue.length > 1 ? `Bestand ${player.qi + 1} van ${player.queue.length} in deze map` : '';
   progressUI();
@@ -695,8 +753,14 @@ let seeking = false;
 
 /* ---------------- gebeurtenissen ---------------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-grp],[data-playgrp],[data-unrecentg],[data-dur],[data-nf],[data-nmin],[data-unrecent],[data-clearrecent],[data-rate],[data-shuffle],[data-fav],[data-it],[data-folder],[data-narr],[data-more],[data-topic],[data-tag],[data-chip],[data-playfolder]');
+  const t = e.target.closest('[data-shufgrp],[data-grp],[data-playgrp],[data-unrecentg],[data-dur],[data-nf],[data-nmin],[data-unrecent],[data-clearrecent],[data-rate],[data-shuffle],[data-fav],[data-it],[data-folder],[data-narr],[data-more],[data-topic],[data-tag],[data-chip],[data-playfolder]');
   if (!t) return;
+  if (t.dataset.shufgrp !== undefined) {
+    const g = groups.get(t.dataset.shufgrp); if (!g) return;
+    let q = rnd(g.items.filter(x => okItem(x) && !listened(x)));
+    if (!q.length) { if (!confirm('Je hebt alle hoofdstukken al beluisterd. Toch alles door elkaar afspelen?')) return; q = rnd(g.items.slice()); }
+    player.shuffle = 'inbook'; player.pool = g.items; play(q[0], q, true); return;
+  }
   if (t.dataset.grp !== undefined) {
     const k = t.dataset.grp; openGroups.has(k) ? openGroups.delete(k) : openGroups.add(k);
     const y = scrollY; render(); scrollTo(0, y); return;
@@ -787,7 +851,13 @@ $('#plFav').onclick = () => { if (player.item) { toggleFav(player.item.id); rend
 $('#plScript').onclick = () => { if (player.item && player.item.script) window.open(`https://drive.google.com/file/d/${player.item.script}/view`, '_blank'); };
 $('#plDrive').onclick = () => { if (player.item) window.open(`https://drive.google.com/file/d/${player.item.id}/view`, '_blank'); };
 $('#plNarr').onclick = () => { if (!player.item || !player.item.narr) return; $('#player').hidden = true; pushState(); tab = 'narr'; narrSel = player.item.narr; render(); scrollTo(0, 0); };
-$('#plNarrFav').onclick = () => { if (player.item && player.item.narr) { toggleFav('N:' + player.item.narr); renderPlayer(); } };
+$('#plShuf').onclick = () => {
+  if (!player.item) return;
+  const order = SHUF_MODES.map(m => m[0]).filter(m => m !== 'inbook' || (player.item.g && grouping()));
+  const cur = order.indexOf(player.shuffle || 'off');
+  setShuffleMode(order[(cur + 1) % order.length]);
+};
+$('#plNarrFav').onclick =() => { if (player.item && player.item.narr) { toggleFav('N:' + player.item.narr); renderPlayer(); } };
 $('#setBad').onchange = e => { LS.set('lb_showbad', e.target.checked); render(); };
 $('#setGroup').onchange = e => { LS.set('lb_group', e.target.checked); render(); };
 $('#plFolder').onclick =() => { if (!player.item) return; $('#player').hidden = true; pushState(); tab = 'browse'; browsePath = player.item.f.p; render(); scrollTo(0, 0); };
