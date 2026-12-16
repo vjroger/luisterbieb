@@ -170,32 +170,46 @@ const SUBJ = [
   ['Lesbisch', /lesbian|lesbisch|sapphic|\bf\/f\b|girl on girl/i],
   ['Gay', /\bgay\b|\bm\/m\b|homo/i],
   ['Taboe', /taboo|taboe|forbidden|verboden|\bstep ?(brother|sister|dad|mom|son|daughter)/i],
-  ['Trio & groep', /m[eé]nage|threesome|trio|foursome|gangbang|orgy|orgie|group sex|groepsseks/i],
-  ['Swingers & delen', /swing|wife ?shar|hotwife|cuckold|open relationship/i],
-  ['Exhibitionisme', /public|exhibition|voyeur|in het openbaar/i],
+  ['Groep', /m[eé]nage|threesome|trio|foursome|gangbang|orgy|orgie|group sex|groepsseks/i],
+  ['Swingers', /swing|wife ?shar|hotwife|cuckold|open relationship/i],
+  ['Openbaar', /public|exhibition|voyeur|in het openbaar/i],
   ['Oraal', /\boral|cunnilingus|fellatio|blow ?job|\bblow (him|her|each)|pijp|beffen|lick/i],
   ['Anaal', /\banal\b|anaal/i],
   ['Massage', /massage|lingam|yoni/i],
   ['Tantra', /tantra|tantric|tao(ist|ism)?\b|chi kung|ecstasy/i],
-  ['Dirty talk', /dirty ?talk|talk dirty|sexting|phone sex/i],
-  ['Fantasie & rollenspel', /fantas|roleplay|role ?play|sex games|\bgames?\b|spel(len|letjes)/i],
-  ['Kama Sutra & standjes', /kama ?sutra|positions?\b|standje/i],
+  ['Dirtytalk', /dirty ?talk|talk dirty|sexting|phone sex/i],
+  ['Fantasie', /fantas|roleplay|role ?play|sex games|\bgames?\b|spel(len|letjes)/i],
+  ['Standjes', /kama ?sutra|positions?\b|standje/i],
   ['Orgasme', /orgasm|g-?spot|squirt|ejacul|climax|edging/i],
   ['Prostaat', /prostat|pegging/i],
-  ['Uithoudingsvermogen', /premature|erecti|stamina|last longer|potentie/i],
+  ['Stamina', /premature|erecti|stamina|last longer|potentie/i],
   ['Relatie', /relationship|marriage|couples?\b|relatie|communicat/i],
-  ['Studie & geschiedenis', /\bstudies\b|history|histor|science|psycholog|anthropolog|research/i],
+  ['Studie', /\bstudies\b|history|histor|science|psycholog|anthropolog|research/i],
   ['Masturbatie', /masturbat|self[- ]pleasure|solo sex/i],
-  ['Boss & kantoor', /billionaire|\bboss\b|\bceo\b|office|kantoor|baas/i],
-  ['MILF & ouder', /milf|cougar|older woman|older man|daddy/i],
+  ['Baas', /billionaire|\bboss\b|\bceo\b|office|kantoor|baas/i],
+  ['MILF', /milf|cougar|older woman|older man|daddy/i],
   ['Vreemdgaan', /cheat|affair|vreemdg|overspel|unfaithful/i],
-  ['Eerste keer', /first time|virgin|maagd|eerste keer/i]
+  ['Maagd', /first time|virgin|maagd|eerste keer/i]
 ];
+/* korte namen voor de hoofdonderdelen (alleen in de app; de mappen op Drive blijven zoals ze zijn) */
+const TOPIC_LABEL = { '2 Better sex': 'Sexology', '4 Erotiek NL': 'NL', '6 BDSM & bondage': 'BDSM' };
+const topicLabel = t => TOPIC_LABEL[t] || t.replace(/^\d+\s+/, '');
+const dirLabel = f => f.parts.length === 1 ? topicLabel(f.name) : f.name;
+const GENERIC =/^(?:(?:cd|disc|disk|track|part|pt|deel|chapter|ch|hoofdstuk|episode|ep|audio|mp3|book|boek|vol|volume)\s*)?[\d\s\-_.()#]*$|^.{0,2}$/i;
+const SKIPDIR = /^(audio|books|boeken|video|mp3|m4b|cd ?\d+|disc ?\d+)$/i;
+function folderLabel(f) {
+  let c = f;
+  while (c && c.parent && (GENERIC.test(c.name) || SKIPDIR.test(c.name))) c = c.parent;
+  if (!c || !c.p) return f.name;
+  return c === f ? f.name : c.name + ' – ' + f.name;
+}
+// submappen van Better sex als één woord
+const SEXO = { 'Anal': 'Anaal', 'Games, fantasy & roleplay': 'Fantasie', 'Massage': 'Massage', 'Oral': 'Oraal', 'Orgasm, G-spot & ejaculation': 'Orgasme', 'Positions & Kama Sutra': 'Standjes', 'Prostate & pegging': 'Prostaat', 'Relationship, communication & general': 'Relatie', 'Stamina & erection': 'Stamina', 'Tantra & taoism': 'Tantra' };
 function addSubjectTags(tags, P, title) {
   const have = new Set(tags.map(t => t.toLowerCase()));
   const add = t => { if (!have.has(t.toLowerCase())) { have.add(t.toLowerCase()); tags.push(t); } };
-  for (const p of P) { if (/^audio$/i.test(p)) add('Audio'); else if (/^(books|boeken)$/i.test(p)) add('Boek'); else if (/^video$/i.test(p)) add('Video'); }
-  if (P[0] === '2 Better sex' && P[1]) add(P[1]);
+  if (P[0] === '2 Better sex') { if (P[1]) add(SEXO[P[1]] || P[1].split(/[ ,&]/)[0]); return; }
+  if (P[0] === '6 BDSM & bondage') add('BDSM');  // daar is de submap al het onderwerp
   const text = title + ' ' + P.slice(1).join(' ');
   for (const [t, re] of SUBJ) if (re.test(text)) add(t);
 }
@@ -237,6 +251,7 @@ function buildModel(idx) {
     } else if (P[0] === '5 GWA') { group = P[1] || ''; subject = P[2] || ''; }
     else { subject = P.slice(1).join(' / '); }
     const kind = AUD.has(ext) ? 'a' : BOOK.has(ext) ? 'b' : 'v';
+    if (GENERIC.test(title)) title = folderLabel(f) + ' – ' + title;  // "1", "CD 6", "Track 03" zeggen niets zonder map
     if (P[0] !== '5 GWA') addSubjectTags(tags, P, title);
     const it = { n: items.length, f, name, title: title || name, tags, narr, subject, group, id, size, dur: typeof dur === 'number' ? dur : 0, script, ext, kind };
     it.hay = fold([it.title, tags.join(' '), narr, subject, P[0] || ''].join(' '));
@@ -269,11 +284,22 @@ function buildGroups() {
     const isGwa = f.parts[0] === '5 GWA';
     // hele map = één boek: buiten GWA, als (bijna) alle delen genummerd zijn
     const numbered = aud.filter(i => LEAD_RE.test(i.title) || partBase(i.title));
-    if (!isGwa && numbered.length >= Math.max(2, aud.length * 0.8)) { makeGroup('F|' + f.p, f.name, f, aud); continue; }
+    if (!isGwa && numbered.length >= Math.max(2, aud.length * 0.8)) { makeGroup('F|' + f.p, folderLabel(f), f, aud); continue; }
     // anders: delen met dezelfde naam en een volgnummer
     const by = new Map();
     for (const it of aud) { const b = partBase(it.title); if (!b) continue; const k = fold(b); if (!by.has(k)) by.set(k, { b, list: [] }); by.get(k).list.push(it); }
     for (const [k, { b, list }] of by) if (list.length >= 2) makeGroup('N|' + f.p + '|' + k, b, f, list);
+  }
+  // een boek verdeeld over submappen CD 1, CD 2, ... wordt één boek
+  for (const f of folders) {
+    if (f.items.some(i => i.kind === 'a') || f.children.length < 2) continue;
+    const parts = f.children.map(c => groups.get('F|' + c.p) || (c.items.length === 1 && !c.children.length && c.items[0].kind === 'a' ? { single: c.items[0] } : null));
+    if (parts.some(p => !p) || !f.children.every(c => !c.children.length && (GENERIC.test(c.name) || SKIPDIR.test(c.name) || /\b(cd|disc|disk|part|deel)\s*\d+/i.test(c.name)))) continue;
+    const all = [];
+    f.children.forEach((c, i) => { const p = parts[i]; if (p.single) all.push(p.single); else { groups.delete(p.key); all.push(...p.items); } });
+    const g = { key: 'F|' + f.p, title: folderLabel(f), f, items: all, narr: '', dur: all.reduce((s, i) => s + (i.dur || 0), 0), size: all.reduce((s, i) => s + i.size, 0) };
+    for (const it of all) it.g = g;
+    groups.set(g.key, g);
   }
 }
 function makeGroup(key, title, f, list) {
@@ -476,7 +502,7 @@ function nextTrack() { const nx = nextInQueue(); if (nx) play(nx, player.queue, 
 
 /* ---------------- weergave ---------------- */
 let tab = 'search', browsePath = '', narrSel = null, limit = 150;
-const filt = { topic: null, tags: new Set(), audioOnly: true, dur: null, sort: LS.get('lb_sort', 'rel') };
+const filt = { topic: null, tags: new Set(), kind: 'a', dur: null, sort: LS.get('lb_sort', 'rel') };
 const DURS = [['d10', '≤ 10 min', 0, 600], ['d20', '10–20 min', 600, 1200], ['d40', '20–40 min', 1200, 2400], ['d60', '40–60 min', 2400, 3600], ['dlong', '> 1 uur', 3600, 1e9]];
 const SORTS = [['rel', 'Relevantie'], ['az', 'Titel A–Z'], ['short', 'Kortst eerst'], ['long', 'Langst eerst'], ['score', 'Beste score']];
 const nf = { sort: LS.get('lb_nsort', 'count'), fav: false, rated: false, min: 0 };
@@ -501,7 +527,7 @@ function itemRow(it) {
 }
 function folderRow(f) {
   const k = 'F:' + f.p;
-  return `<li data-folder="${esc(f.p)}"><span class="ic">📁</span><div class="tx"><b>${esc(f.name)}</b><small>${f.total} bestanden</small></div>` +
+  return `<li data-folder="${esc(f.p)}"><span class="ic">📁</span><div class="tx"><b>${esc(dirLabel(f))}</b><small>${f.total} bestanden</small></div>` +
     `<button class="fav ${isFav(k) ? 'on' : ''}" data-fav="${esc(k)}">${isFav(k) ? '♥' : '♡'}</button></li>`;
 }
 function narrRow(n, c) {
@@ -616,7 +642,7 @@ function matchItems(q) {
   const dr = filt.dur && DURS.find(d => d[0] === filt.dur);
   const res = [];
   for (const it of items) {
-    if (filt.audioOnly && it.kind !== 'a') continue;
+    if (filt.kind !== 'all' && it.kind !== filt.kind) continue;
     if (hideBad && isBagger(it)) continue;
     if (dr && !(it.dur > dr[2] && it.dur <= dr[3])) continue;
     if (filt.topic && it.f.parts[0] !== filt.topic) continue;
@@ -640,17 +666,18 @@ function matchItems(q) {
 
 function renderSearch() {
   const q = $('#q').value.trim();
-  let h = '<div class="chips">' + topics.map(t => `<button class="chip ${filt.topic === t ? 'on' : ''}" data-topic="${esc(t)}">${esc(t)}</button>`).join('') + '</div>';
+  let h = '<div class="chips">' + topics.map(t => `<button class="chip ${filt.topic === t ? 'on' : ''}" data-topic="${esc(t)}">${esc(topicLabel(t))}</button>`).join('') + '</div>';
   // tweede rij: alleen tags die in de huidige resultaten voorkomen, met aantal
   const res = matchItems(q);
   const tc = new Map();
   for (const it of res) for (const t of it.tags) { const k = t.toLowerCase(); if (!filt.tags.has(k)) tc.set(k, (tc.get(k) || 0) + 1); }
-  const avail = [...tc.entries()].filter(([, c]) => c < res.length || res.length < 3).sort((a, b) => b[1] - a[1]).slice(0, 50);
+  const topicNames = new Set(topics.map(t => topicLabel(t).toLowerCase()));
+  const avail = [...tc.entries()].filter(([t, c]) => (c < res.length || res.length < 3) && !(!filt.topic && topicNames.has(tagName(t).toLowerCase()))).sort((a, b) => b[1] - a[1]).slice(0, 50);
   h += '<div class="chips">' + [...filt.tags].map(t => `<button class="chip on" data-tag="${esc(t)}">${esc(tagName(t))} ✕</button>`).join('') +
     avail.map(([t, c]) => `<button class="chip" data-tag="${esc(t)}">${esc(tagName(t))} <span class="cnt">${c.toLocaleString('nl')}</span></button>`).join('') + '</div>';
   // derde rij: overige filters en sorteren
   h += '<div class="chips">' + sortSelect('sortSel', SORTS, filt.sort) +
-    `<button class="chip ${filt.audioOnly ? 'on' : ''}" data-chip="audio">Alleen audio</button>` +
+    [['a', '🎧 Audio'], ['b', '📖 Boeken'], ['v', '🎬 Video'], ['all', 'Alles']].map(([k, l]) => `<button class="chip ${filt.kind === k ? 'on' : ''}" data-kind="${k}">${l}</button>`).join('') +
     (!hasDur ? [] : DURS).map(([k, l]) => `<button class="chip ${filt.dur === k ? 'on' : ''}" data-dur="${k}">⏱ ${l}</button>`).join('') + '</div>';
   if (!q && !filt.tags.size && !filt.topic && !filt.dur) {
     h += '<p class="msg">Typ een titel, verteller of onderwerp, of kies hierboven een onderdeel of tag.</p>' +
@@ -675,7 +702,7 @@ function renderBrowse() {
   const f = byPath.get(browsePath) || byPath.get('');
   const crumbs = [];
   for (let c = f; c; c = c.parent) crumbs.unshift(c);
-  let h = '<div class="crumbs">' + crumbs.map(c => `<span data-folder="${esc(c.p)}">${esc(c.name)}</span>`).join(' › ') + '</div>';
+  let h = '<div class="crumbs">' + crumbs.map(c => `<span data-folder="${esc(c.p)}">${esc(dirLabel(c))}</span>`).join(' › ') + '</div>';
   const aud = f.items.filter(x => x.kind === 'a');
   if (aud.length) {
     const lastId = (S.last['F:' + f.p] || {}).id;
@@ -806,7 +833,7 @@ let seeking = false;
 
 /* ---------------- gebeurtenissen ---------------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-togglebad],[data-unbad],[data-shufgrp],[data-grp],[data-playgrp],[data-unrecentg],[data-dur],[data-nf],[data-nmin],[data-unrecent],[data-clearrecent],[data-rate],[data-shuffle],[data-fav],[data-it],[data-folder],[data-narr],[data-more],[data-topic],[data-tag],[data-chip],[data-playfolder]');
+  const t = e.target.closest('[data-togglebad],[data-unbad],[data-shufgrp],[data-grp],[data-playgrp],[data-unrecentg],[data-dur],[data-nf],[data-nmin],[data-unrecent],[data-clearrecent],[data-rate],[data-shuffle],[data-fav],[data-it],[data-folder],[data-narr],[data-more],[data-topic],[data-tag],[data-kind],[data-playfolder]');
   if (!t) return;
   if (t.dataset.togglebad !== undefined) { showBadList = !showBadList; const y = scrollY; render(); scrollTo(0, y); return; }
   if (t.dataset.unbad !== undefined) { S.rate[t.dataset.unbad] = { v: 0, at: Date.now() }; touch(); const y = scrollY; render(); scrollTo(0, y); toast('Teruggezet'); return; }
@@ -872,7 +899,7 @@ document.addEventListener('click', e => {
   if (t.dataset.more) { limit += 300; render(); return; }
   if (t.dataset.topic !== undefined) { filt.topic = filt.topic === t.dataset.topic ? null : t.dataset.topic; limit = 150; render(); return; }
   if (t.dataset.tag !== undefined) { const k = t.dataset.tag.toLowerCase(); filt.tags.has(k) ? filt.tags.delete(k) : filt.tags.add(k); limit = 150; render(); return; }
-  if (t.dataset.chip === 'audio') { filt.audioOnly = !filt.audioOnly; render(); return; }
+  if (t.dataset.kind !== undefined) { filt.kind = t.dataset.kind; limit = 150; render(); return; }
   if (t.dataset.playfolder !== undefined) {
     const f = byPath.get(t.dataset.playfolder); const aud = folderQueue(f.items[0] || { f });
     const lastId = (S.last['F:' + f.p] || {}).id;
