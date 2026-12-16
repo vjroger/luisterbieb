@@ -431,6 +431,7 @@ function directUrl(it) { return `https://www.googleapis.com/drive/v3/files/${enc
 function folderQueue(it) { return it.f.items.filter(x => x.kind === 'a'); }
 
 function openItem(it, queue) {
+  if (it.kind === 'b' && typeof Reader !== 'undefined') { Reader.open(it); return; }
   if (it.kind !== 'a') { window.open(`https://drive.google.com/file/d/${encodeURIComponent(it.id)}/view`, '_blank'); return; }
   player.shuffle = false; player.pool = null;
   play(it, queue || folderQueue(it), true);

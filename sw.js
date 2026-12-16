@@ -1,10 +1,10 @@
 /* Luisterbieb service worker: app offline starten + audio van Google Drive streamen met het inlogtoken. */
-const VERSION = 'lb-8';
-const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+const VERSION = 'lb-9';
+const SHELL = ['./', 'index.html', 'app.js', 'reader.js', 'style.css', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const MIME = { mp3: 'audio/mpeg', m4a: 'audio/mp4', m4b: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac',
   ogg: 'audio/ogg', opus: 'audio/ogg', webm: 'audio/webm' };
 
-const KEEP = ['lb-data', 'lb-thumbs'];  // index en covers blijven bewaard bij een app-update
+const KEEP = ['lb-data', 'lb-thumbs', 'lb-books'];  // index en covers blijven bewaard bij een app-update
 let tok = null, tokExp = 0;
 
 self.addEventListener('install', e => {

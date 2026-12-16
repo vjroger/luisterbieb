@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Luisterbieb">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <title>Luisterbieb</title>
 </head>
 <body>
@@ -70,6 +70,21 @@
   <p id="plQueue" class="small"></p>
 </section>
 
+<section id="reader" class="sheet" hidden>
+  <button id="rdClose" class="icon" aria-label="Sluiten">⌄</button>
+  <h2 id="rdTitle"></h2>
+  <p id="rdChap" class="small"></p>
+  <div id="rdText"></div>
+  <div id="rdBar">
+    <button id="rdPrevC" class="icon" title="Vorig hoofdstuk">⏮</button>
+    <button id="rdBack" class="icon" title="Vorige alinea">↶</button>
+    <button id="rdPlay" class="big2">▶︎ Voorlezen</button>
+    <button id="rdFwd" class="icon" title="Volgende alinea">↷</button>
+    <button id="rdNextC" class="icon" title="Volgend hoofdstuk">⏭</button>
+  </div>
+  <div class="ctrl small2"><button id="rdRate" class="pill">1×</button><button id="rdVoice" class="pill">🗣 Stem</button><button id="rdDrive" class="pill">Drive</button></div>
+</section>
+
 <section id="settings" class="sheet" hidden>
   <button id="setClose" class="icon" aria-label="Sluiten">⌄</button>
   <h2>Instellingen</h2>
@@ -101,7 +116,8 @@
 
 <div id="toast" hidden></div>
 <audio id="audio" preload="metadata" playsinline></audio>
-<script src="config.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="config.js?v=10"></script>
+<script src="app.js?v=10"></script>
+<script src="reader.js?v=10"></script>
 </body>
 </html>
