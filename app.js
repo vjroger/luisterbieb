@@ -17,6 +17,7 @@ const LS = {
 const fmtT = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 const fmtMB = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(0.1, b / 1e6).toFixed(b < 1e7 ? 1 : 0) + ' MB';
+const fmtDur = s => s >= 3600 ? Math.floor(s / 3600) + ' u ' + String(Math.round(s % 3600 / 60)).padStart(2, '0') : Math.max(1, Math.round(s / 60)) + ' min';
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms); }
 function rand(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a); }
@@ -114,8 +115,9 @@ async function setupSW() {
       if (!t) needLoginBanner();
     }
   });
-  await navigator.serviceWorker.register('sw.js');
-  await navigator.serviceWorker.ready;
+  const wait = ms => new Promise(res => setTimeout(res, ms));
+  await Promise.race([navigator.serviceWorker.register('sw.js'), wait(5000)]);
+  await Promise.race([navigator.serviceWorker.ready, wait(6000)]);
   if (!navigator.serviceWorker.controller) {
     await new Promise(res => { navigator.serviceWorker.addEventListener('controllerchange', res, { once: true }); setTimeout(res, 3000); });
   }
@@ -172,7 +174,8 @@ function buildModel(idx) {
   const fmap = idx.folders.map(p => folderOf(p));
   const tagCount = new Map();
   for (const r of idx.items) {
-    const [fi, name, id, size, script] = r;
+    const [fi, name, id, size, dur] = r;
+    const script = null;
     const f = fmap[fi];
     const dot = name.lastIndexOf('.');
     const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
@@ -181,7 +184,9 @@ function buildModel(idx) {
     base = base.replace(/\[([^\]]{1,48})\]/g, (m, t) => { for (let x of t.split(/[\/,|]/)) { x = x.trim(); if (x) tags.push(x); } return ' '; })
       .replace(/\s+/g, ' ').replace(/^[\s\-_.]+|[\s\-_.]+$/g, '').trim();
     const P = f.parts;
-    let narr = '', title = base || name, subject = '', group = '';
+    // titel die alleen uit tags bestaat: gebruik de tags die geen doelgroep (F4M e.d.) zijn
+    const tagTitle = () => tags.filter(t => !/^[a-z]{1,5}4[a-z]{1,5}$/i.test(t)).join(' · ');
+    let narr = '', title = base || tagTitle() || (dot > 0 ? name.slice(0, dot) : name), subject = '', group = '';
     if (P[0] === '5 GWA' && P[1] === 'By narrator') { narr = P[3] || ''; group = P[2] || ''; }
     else if (P[0] === '5 GWA' && P[1] === 'By subject') {
       group = P[2] || ''; subject = P[3] || '';
@@ -190,7 +195,7 @@ function buildModel(idx) {
     } else if (P[0] === '5 GWA') { group = P[1] || ''; subject = P[2] || ''; }
     else { subject = P.slice(1).join(' / '); }
     const kind = AUD.has(ext) ? 'a' : BOOK.has(ext) ? 'b' : 'v';
-    const it = { n: items.length, f, name, title: title || name, tags, narr, subject, group, id, size, script: script || null, ext, kind };
+    const it = { n: items.length, f, name, title: title || name, tags, narr, subject, group, id, size, dur: typeof dur === 'number' ? dur : 0, script, ext, kind };
     it.hay = fold([it.title, tags.join(' '), narr, subject, P[0] || ''].join(' '));
     items.push(it);
     f.items.push(it);
@@ -199,24 +204,102 @@ function buildModel(idx) {
   }
   for (const f of folders) f.items.sort((a, b) => coll.compare(a.name, b.name));
   for (const f of folders) f.children.sort((a, b) => coll.compare(a.name, b.name));
+  buildGroups();
   (function tot(f) { f.total = f.items.length; for (const c of f.children) f.total += tot(c); return f.total; })(byPath.get(''));
   topTags = [...tagCount.entries()].filter(([, c]) => c >= 25).sort((a, b) => b[1] - a[1]).slice(0, 60).map(([t]) => t);
   topics = byPath.get('').children.map(f => f.name);
   itemById = new Map(items.map(i => [i.id, i]));
+  hasDur = items.some(i => i.dur > 0);
+}
+let hasDur = false;
+
+/* ---------------- hoofdstukken samenvoegen tot boeken ---------------- */
+let groups = new Map();
+const PART_RE = /[\s\-_.,:(\[#]*(?:part|pt|deel|chapter|chap|ch|hoofdstuk|track|cd|disc|disk|episode|ep|book|boek|vol|volume)?[\s\-_.#]*\(?\d{1,3}(?:\s*(?:of|van|\/)\s*\d{1,3})?\)?[\s)\]]*$/i;
+const LEAD_RE = /^\s*(?:track|cd|disc)?\s*\d{1,3}[\s\-_.)]+/i;
+function partBase(t) { const b = t.replace(PART_RE, '').trim(); return b.length >= 3 && b !== t ? b : null; }
+function buildGroups() {
+  groups = new Map();
+  for (const f of folders) {
+    const aud = f.items.filter(i => i.kind === 'a');
+    if (aud.length < 2) continue;
+    const isGwa = f.parts[0] === '5 GWA';
+    // hele map = één boek: buiten GWA, als (bijna) alle delen genummerd zijn
+    const numbered = aud.filter(i => LEAD_RE.test(i.title) || partBase(i.title));
+    if (!isGwa && numbered.length >= Math.max(2, aud.length * 0.8)) { makeGroup('F|' + f.p, f.name, f, aud); continue; }
+    // anders: delen met dezelfde naam en een volgnummer
+    const by = new Map();
+    for (const it of aud) { const b = partBase(it.title); if (!b) continue; const k = fold(b); if (!by.has(k)) by.set(k, { b, list: [] }); by.get(k).list.push(it); }
+    for (const [k, { b, list }] of by) if (list.length >= 2) makeGroup('N|' + f.p + '|' + k, b, f, list);
+  }
+}
+function makeGroup(key, title, f, list) {
+  list.sort((a, b) => coll.compare(a.name, b.name));
+  const narrs = new Set(list.map(i => i.narr));
+  const g = { key, title, f, items: list, narr: narrs.size === 1 ? list[0].narr : '', dur: list.reduce((s, i) => s + (i.dur || 0), 0),
+    size: list.reduce((s, i) => s + i.size, 0) };
+  for (const it of list) it.g = g;
+  groups.set(key, g);
+}
+const openGroups = new Set();
+function grouping() { return LS.get('lb_group', true); }
+function groupResume(g) {
+  return g.items.find(x => S.pos[x.id] && !S.pos[x.id].done) || g.items.find(x => !(S.pos[x.id] || {}).done) || g.items[0];
+}
+function groupRow(g) {
+  const k = 'G:' + g.key;
+  const heard = g.items.filter(x => (S.pos[x.id] || {}).done).length;
+  const open = openGroups.has(g.key);
+  const sub = [rateBadge(k), g.items.length + ' delen', g.dur ? '⏱ ' + fmtDur(g.dur) : fmtMB(g.size), heard ? `${heard}/${g.items.length} beluisterd` : ''].filter(Boolean).join(' — ');
+  const narr = g.narr && tab !== 'narr' ? `<span class="who" data-narr="${esc(g.narr)}">🎙 ${esc(g.narr)}</span>` : '';
+  const cur = player.item && player.item.g === g;
+  let h = `<li data-grp="${esc(g.key)}" class="grp${cur ? ' cur' : ''}"><span class="ic">${open ? '📖' : '📚'}</span><div class="tx"><b>${esc(g.title)} <span class="caret">${open ? '▾' : '▸'}</span></b>${narr}<small>${esc(sub)}</small>` +
+    (heard ? `<div class="prog"><div style="width:${(heard / g.items.length * 100).toFixed(1)}%"></div></div>` : '') +
+    `</div>${tab === 'recent' ? `<button class="fav" data-unrecentg="${esc(g.key)}" title="Uit deze lijst halen">✕</button>` : ''}` +
+    `<button class="fav" data-playgrp="${esc(g.key)}" title="Afspelen">▶︎</button>` +
+    `<button class="fav ${isFav(k) ? 'on' : ''}" data-fav="${esc(k)}">${isFav(k) ? '♥' : '♡'}</button></li>`;
+  if (open) h += g.items.map(it => itemRow(it).replace('<li ', '<li data-part="1" ')).join('');
+  return h;
+}
+/* lijst met items, waarbij delen van één boek samen één regel worden */
+function itemsHTML(arr, lim) {
+  const rows = [], seen = new Set(), useG = grouping();
+  for (const it of arr) {
+    if (useG && it.g) { if (seen.has(it.g)) continue; seen.add(it.g); rows.push(it.g); }
+    else rows.push(it);
+  }
+  const shown = rows.slice(0, lim);
+  return `<ul class="list">${shown.map(r => r.items ? groupRow(r) : itemRow(r)).join('')}</ul>` +
+    (rows.length > lim ? `<button class="more" data-more="1">Meer tonen (${rows.length - lim} over)</button>` : '');
 }
 let itemById = new Map();
 const tagDisp = new Map();
 const tagName = k => tagDisp.get(k) || k;
 
 /* ---------------- opgeslagen toestand (favorieten, posities) ---------------- */
-let S = LS.get('lb_s', { fav: {}, pos: {}, last: {} });
+let S = LS.get('lb_s', { fav: {}, pos: {}, last: {}, rate: {} });
+if (!S.rate) S.rate = {};
+const STATE_KEYS = ['fav', 'pos', 'last', 'rate'];
+/* beoordeling: 1-5 sterren, -1 = bagger (verborgen), 0 = geen */
+function rateOf(key) { return (S.rate[key] && S.rate[key].v) || 0; }
+function setRate(key, v) { S.rate[key] = { v: rateOf(key) === v ? 0 : v, at: Date.now() }; touch(); }
+function isBagger(it) { return rateOf(it.id) === -1 || (!!it.narr && rateOf('N:' + it.narr) === -1); }
+function hideBagger() { return !LS.get('lb_showbad', false); }
+function listened(it) { const p = S.pos[it.id]; return !!p && (p.done || p.t > 60); }
+function starsHTML(key) {
+  const v = rateOf(key);
+  return '<span class="rate">' + [1, 2, 3, 4, 5].map(n => `<button class="star ${v >= n ? 'on' : ''}" data-rate="${esc(key)}|${n}">${v >= n ? '★' : '☆'}</button>`).join('') +
+    `<button class="thumb ${v === -1 ? 'on' : ''}" data-rate="${esc(key)}|-1" title="Bagger">👎</button></span>`;
+}
+function rateBadge(key) { const v = rateOf(key); return v === -1 ? '👎' : v > 0 ? '★'.repeat(v) : ''; }
 let dirty = false, syncT = null, stateFileId = LS.get('lb_sfid');
 function touch() { dirty = true; LS.set('lb_s', S); clearTimeout(syncT); syncT = setTimeout(() => sync().catch(() => {}), 20000); }
 function isFav(key) { return !!(S.fav[key] && S.fav[key].on); }
 function toggleFav(key) { S.fav[key] = { on: !isFav(key), at: Date.now() }; touch(); return isFav(key); }
 function merge(a, b) {
-  const out = { fav: { ...a.fav }, pos: { ...a.pos }, last: { ...a.last } };
-  for (const k of ['fav', 'pos', 'last']) for (const [id, v] of Object.entries((b && b[k]) || {})) if (!out[k][id] || (v.at || 0) > (out[k][id].at || 0)) out[k][id] = v;
+  const out = {};
+  for (const k of STATE_KEYS) out[k] = { ...(a[k] || {}) };
+  for (const k of STATE_KEYS) for (const [id, v] of Object.entries((b && b[k]) || {})) if (!out[k][id] || (v.at || 0) > (out[k][id].at || 0)) out[k][id] = v;
   return out;
 }
 async function sync() {
@@ -261,6 +344,7 @@ function folderQueue(it) { return it.f.items.filter(x => x.kind === 'a'); }
 
 function openItem(it, queue) {
   if (it.kind !== 'a') { window.open(`https://drive.google.com/file/d/${encodeURIComponent(it.id)}/view`, '_blank'); return; }
+  player.shuffle = false;
   play(it, queue || folderQueue(it), true);
 }
 
@@ -309,9 +393,16 @@ audio.addEventListener('pause', () => { savePos(true); renderPlayer(); if (dirty
 audio.addEventListener('ended', () => {
   savePos(true, true);
   if (player.sleepEnd) { player.sleepEnd = false; sleepIdx = 0; renderPlayer(); toast('Slaaptimer: einde van het bestand'); return; }
-  const nx = player.queue[player.qi + 1];
+  const nx = nextInQueue();
   if (nx && LS.get('lb_auto', true)) play(nx, player.queue, true);
 });
+function nextInQueue() {
+  for (let i = player.qi + 1; i < player.queue.length; i++) {
+    const it = player.queue[i];
+    if (!player.shuffle || (!isBagger(it) && !listened(it))) return it;
+  }
+  return null;
+}
 
 function savePos(force, done) {
   const it = player.item; if (!it) return;
@@ -335,11 +426,18 @@ function updateMeta() {
 }
 function skip(s) { audio.currentTime = Math.max(0, Math.min((audio.duration || 0) - 1, audio.currentTime + s)); savePos(true); }
 function prevTrack() { if (audio.currentTime > 10 || player.qi <= 0) { audio.currentTime = 0; return; } play(player.queue[player.qi - 1], player.queue, true); }
-function nextTrack() { const nx = player.queue[player.qi + 1]; if (nx) play(nx, player.queue, true); }
+function nextTrack() { const nx = nextInQueue(); if (nx) play(nx, player.queue, true); else toast('Geen volgend bestand'); }
 
 /* ---------------- weergave ---------------- */
 let tab = 'search', browsePath = '', narrSel = null, limit = 150;
-const filt = { topic: null, tags: new Set(), audioOnly: true };
+const filt = { topic: null, tags: new Set(), audioOnly: true, dur: null, sort: LS.get('lb_sort', 'rel') };
+const DURS = [['d10', '≤ 10 min', 0, 600], ['d20', '10–20 min', 600, 1200], ['d40', '20–40 min', 1200, 2400], ['d60', '40–60 min', 2400, 3600], ['dlong', '> 1 uur', 3600, 1e9]];
+const SORTS = [['rel', 'Relevantie'], ['az', 'Titel A–Z'], ['short', 'Kortst eerst'], ['long', 'Langst eerst'], ['score', 'Beste score']];
+const nf = { sort: LS.get('lb_nsort', 'count'), fav: false, rated: false, min: 0 };
+const NSORTS = [['count', 'Aantal verhalen'], ['az', 'Naam A–Z'], ['score', 'Score']];
+const NMINS = [0, 5, 10, 25, 50, 100];
+function sortSelect(id, opts, cur) { return `<select id="${id}" class="sel">${opts.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('')}</select>`; }
+function scoreKey(v) { return v === -1 ? -2 : v; }
 const view = $('#view');
 const stack = [];
 
@@ -347,10 +445,13 @@ function progOf(it) { const p = S.pos[it.id]; if (!p || !p.d) return null; retur
 function itemRow(it) {
   const pr = progOf(it);
   const ic = it.kind === 'a' ? (pr === 1 ? '✓' : '🎧') : it.kind === 'b' ? '📖' : '🎬';
-  const sub = [it.narr, it.tags.slice(0, 4).join(' · '), fmtMB(it.size)].filter(Boolean).join(' — ');
-  return `<li data-it="${it.n}" class="${player.item === it ? 'cur' : ''}"><span class="ic">${ic}</span><div class="tx"><b>${esc(it.title)}</b><small>${esc(sub)}</small>` +
+  const sub = [rateBadge(it.id), it.dur ? '⏱ ' + fmtDur(it.dur) : '', it.tags.slice(0, 4).join(' · '), it.dur ? '' : fmtMB(it.size)].filter(Boolean).join(' — ');
+  const nk = 'N:' + it.narr;
+  const narr = it.narr && tab !== 'narr' ? `<span class="who" data-narr="${esc(it.narr)}">🎙 ${esc(it.narr)}${isFav(nk) ? ' ♥' : ''}${rateOf(nk) === -1 ? ' 👎' : ''}</span>` : '';
+  return `<li data-it="${it.n}" class="${player.item === it ? 'cur' : ''}${isBagger(it) ? ' bad' : ''}"><span class="ic">${ic}</span><div class="tx"><b>${esc(it.title)}</b>${narr}<small>${esc(sub)}</small>` +
     (pr !== null && pr < 1 ? `<div class="prog"><div style="width:${(pr * 100).toFixed(1)}%"></div></div>` : '') +
-    `</div><button class="fav ${isFav(it.id) ? 'on' : ''}" data-fav="${esc(it.id)}">${isFav(it.id) ? '♥' : '♡'}</button></li>`;
+    `</div>${tab === 'recent' ? `<button class="fav" data-unrecent="${esc(it.id)}" title="Uit deze lijst halen">✕</button>` : ''}` +
+    `<button class="fav ${isFav(it.id) ? 'on' : ''}" data-fav="${esc(it.id)}">${isFav(it.id) ? '♥' : '♡'}</button></li>`;
 }
 function folderRow(f) {
   const k = 'F:' + f.p;
@@ -358,8 +459,48 @@ function folderRow(f) {
     `<button class="fav ${isFav(k) ? 'on' : ''}" data-fav="${esc(k)}">${isFav(k) ? '♥' : '♡'}</button></li>`;
 }
 function narrRow(n, c) {
-  return `<li data-narr="${esc(n)}"><span class="ic">🎙</span><div class="tx"><b>${esc(n)}</b><small>${c} verhalen</small></div>` +
-    `<button class="fav ${isFav('N:' + n) ? 'on' : ''}" data-fav="${esc('N:' + n)}">${isFav('N:' + n) ? '♥' : '♡'}</button></li>`;
+  const k = 'N:' + n;
+  return `<li data-narr="${esc(n)}" class="${rateOf(k) === -1 ? 'bad' : ''}"><span class="ic">🎙</span><div class="tx"><b>${esc(n)}</b><small>${[rateBadge(k), c + ' verhalen'].filter(Boolean).join(' — ')}</small></div>` +
+    `<button class="fav ${isFav(k) ? 'on' : ''}" data-fav="${esc(k)}">${isFav(k) ? '♥' : '♡'}</button></li>`;
+}
+function shuffleBtn(ctx, label = '🔀 Shuffle') { return `<button class="shuf" data-shuffle="${esc(ctx)}">${label}</button>`; }
+function descendants(f, out = []) { for (const it of f.items) out.push(it); for (const c of f.children) descendants(c, out); return out; }
+function favPool() {
+  const pool = new Set();
+  for (const [k, v] of Object.entries(S.fav)) {
+    if (!v.on) continue;
+    if (k.startsWith('N:')) items.forEach(i => { if (i.narr === k.slice(2)) pool.add(i); });
+    else if (k.startsWith('F:')) { const f = byPath.get(k.slice(2)); if (f) descendants(f).forEach(i => pool.add(i)); }
+    else if (k.startsWith('G:')) { const g = groups.get(k.slice(2)); if (g) g.items.forEach(i => pool.add(i)); }
+    else { const i = itemById.get(k); if (i) pool.add(i); }
+  }
+  return [...pool];
+}
+function shuffle(list) {
+  // een boek met hoofdstukken telt als één geheel: in volgorde, en overgeslagen als je eraan begonnen bent
+  const units = [], seen = new Set(), useG = grouping();
+  for (const it of list) {
+    if (it.kind !== 'a' || isBagger(it)) continue;
+    if (useG && it.g) {
+      if (seen.has(it.g)) continue; seen.add(it.g);
+      if (it.g.items.some(listened) || rateOf('G:' + it.g.key) === -1) continue;
+      units.push(it.g.items);
+    } else if (!listened(it)) units.push([it]);
+  }
+  if (!units.length) { toast('Alles hier heb je al beluisterd (of is bagger).', 3500); return; }
+  for (let i = units.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [units[i], units[j]] = [units[j], units[i]]; }
+  const q = units.slice(0, 300).flat();
+  player.shuffle = true;
+  play(q[0], q, true);
+  toast(`Shuffle: ${units.length.toLocaleString('nl')} nog niet beluisterde verhalen en boeken`);
+}
+function shufflePool(ctx) {
+  if (ctx === 'all') return items;
+  if (ctx === 'search') return matchItems($('#q').value.trim());
+  if (ctx === 'fav') return favPool();
+  if (ctx.startsWith('N:')) return items.filter(i => i.narr === ctx.slice(2));
+  if (ctx.startsWith('F:')) { const f = byPath.get(ctx.slice(2)); return f ? descendants(f) : []; }
+  return [];
 }
 function listHTML(arr, rowFn, more) {
   return `<ul class="list">${arr.map(rowFn).join('')}</ul>` + (more ? `<button class="more" data-more="1">Meer tonen (${more} over)</button>` : '');
@@ -375,24 +516,35 @@ function render() {
 function matchItems(q) {
   const toks = fold(q).split(/\s+/).filter(Boolean);
   const tagKeys = [...filt.tags];
+  const hideBad = hideBagger();
+  const dr = filt.dur && DURS.find(d => d[0] === filt.dur);
   const res = [];
   for (const it of items) {
     if (filt.audioOnly && it.kind !== 'a') continue;
+    if (hideBad && isBagger(it)) continue;
+    if (dr && !(it.dur > dr[2] && it.dur <= dr[3])) continue;
     if (filt.topic && it.f.parts[0] !== filt.topic) continue;
     if (tagKeys.length && !tagKeys.every(t => it.tags.some(x => x.toLowerCase() === t))) continue;
     if (toks.length && !toks.every(t => it.hay.includes(t))) continue;
     res.push(it);
   }
   const fq = fold(q.trim());
-  const score = it => (fq && fold(it.title).includes(fq) ? 0 : 1);
-  res.sort((a, b) => score(a) - score(b) || coll.compare(a.title, b.title));
+  const rel = it => (fq && fold(it.title).includes(fq) ? 0 : 1);
+  const s = filt.sort;
+  const D = it => it.dur || (s === 'short' ? 1e9 : -1);
+  if (s === 'az') res.sort((a, b) => coll.compare(a.title, b.title));
+  else if (s === 'short') res.sort((a, b) => D(a) - D(b) || coll.compare(a.title, b.title));
+  else if (s === 'long') res.sort((a, b) => D(b) - D(a) || coll.compare(a.title, b.title));
+  else if (s === 'score') {
+    const sc = it => scoreKey(rateOf(it.id)) * 10 + (it.narr ? scoreKey(rateOf('N:' + it.narr)) : 0) + (isFav(it.id) ? 5 : 0);
+    res.sort((a, b) => sc(b) - sc(a) || coll.compare(a.title, b.title));
+  } else res.sort((a, b) => rel(a) - rel(b) || coll.compare(a.title, b.title));
   return res;
 }
 
 function renderSearch() {
   const q = $('#q').value.trim();
-  let h = '<div class="chips">' + `<button class="chip ${filt.audioOnly ? 'on' : ''}" data-chip="audio">Alleen audio</button>` +
-    topics.map(t => `<button class="chip ${filt.topic === t ? 'on' : ''}" data-topic="${esc(t)}">${esc(t)}</button>`).join('') + '</div>';
+  let h = '<div class="chips">' + topics.map(t => `<button class="chip ${filt.topic === t ? 'on' : ''}" data-topic="${esc(t)}">${esc(t)}</button>`).join('') + '</div>';
   // tweede rij: alleen tags die in de huidige resultaten voorkomen, met aantal
   const res = matchItems(q);
   const tc = new Map();
@@ -400,19 +552,24 @@ function renderSearch() {
   const avail = [...tc.entries()].filter(([, c]) => c < res.length || res.length < 3).sort((a, b) => b[1] - a[1]).slice(0, 50);
   h += '<div class="chips">' + [...filt.tags].map(t => `<button class="chip on" data-tag="${esc(t)}">${esc(tagName(t))} ✕</button>`).join('') +
     avail.map(([t, c]) => `<button class="chip" data-tag="${esc(t)}">${esc(tagName(t))} <span class="cnt">${c.toLocaleString('nl')}</span></button>`).join('') + '</div>';
-  if (!q && !filt.tags.size && !filt.topic) {
-    h += '<p class="msg">Typ een titel, verteller of onderwerp, of kies hierboven een onderdeel of tag.</p>';
+  // derde rij: overige filters en sorteren
+  h += '<div class="chips">' + sortSelect('sortSel', SORTS, filt.sort) +
+    `<button class="chip ${filt.audioOnly ? 'on' : ''}" data-chip="audio">Alleen audio</button>` +
+    (!hasDur ? [] : DURS).map(([k, l]) => `<button class="chip ${filt.dur === k ? 'on' : ''}" data-dur="${k}">⏱ ${l}</button>`).join('') + '</div>';
+  if (!q && !filt.tags.size && !filt.topic && !filt.dur) {
+    h += '<p class="msg">Typ een titel, verteller of onderwerp, of kies hierboven een onderdeel of tag.</p>' +
+      `<div class="ctrl">${shuffleBtn('all', '🔀 Verras me (hele bibliotheek)')}</div>`;
     view.innerHTML = h; return;
   }
   if (q) {
     const fq = fold(q);
-    const ns = [...narrators.entries()].filter(([n]) => fold(n).includes(fq)).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const ns = [...narrators.entries()].filter(([n]) => fold(n).includes(fq) && !(hideBagger() && rateOf('N:' + n) === -1)).sort((a, b) => b[1] - a[1]).slice(0, 8);
     if (ns.length) h += '<div class="hdr"><h3>Vertellers</h3></div>' + listHTML(ns, ([n, c]) => narrRow(n, c));
     const fs = folders.filter(f => f.p && f.parts[0] !== '5 GWA' && f.items.length && fold(f.name).includes(fq) && (!filt.topic || f.parts[0] === filt.topic)).slice(0, 12);
     if (fs.length) h += '<div class="hdr"><h3>Mappen</h3></div>' + listHTML(fs, folderRow);
   }
-  h += `<div class="hdr"><h3>Bestanden</h3><span class="small">${res.length.toLocaleString('nl')}</span></div>`;
-  h += res.length ? listHTML(res.slice(0, limit), itemRow, Math.max(0, res.length - limit)) : '<p class="msg">Niets gevonden.</p>';
+  h += `<div class="hdr"><h3>Bestanden <span class="small">${res.length.toLocaleString('nl')}</span></h3>${res.length ? shuffleBtn('search') : ''}</div>`;
+  h += res.length ? itemsHTML(res, limit) : '<p class="msg">Niets gevonden.</p>';
   view.innerHTML = h;
   lastList = res;
 }
@@ -428,9 +585,11 @@ function renderBrowse() {
     const lastId = (S.last['F:' + f.p] || {}).id;
     const resume = aud.find(x => x.id === lastId && !(S.pos[x.id] || {}).done) || aud.find(x => !(S.pos[x.id] || {}).done) || aud[0];
     h += `<div class="ctrl small"><button data-playfolder="${esc(f.p)}">▶︎ ${S.pos[resume.id] ? 'Verder: ' + esc(resume.title).slice(0, 40) : 'Map afspelen'}</button>` +
-      `<button data-fav="${esc('F:' + f.p)}">${isFav('F:' + f.p) ? '♥ Favoriet' : '♡ Favoriet'}</button></div>`;
+      `<button data-fav="${esc('F:' + f.p)}">${isFav('F:' + f.p) ? '♥ Favoriet' : '♡ Favoriet'}</button>${shuffleBtn('F:' + f.p)}</div>`;
+  } else if (f.p) {
+    h += `<div class="ctrl small">${shuffleBtn('F:' + f.p, '🔀 Shuffle uit deze map')}</div>`;
   }
-  h += listHTML(f.children, folderRow) + listHTML(f.items.slice(0, limit), itemRow, Math.max(0, f.items.length - limit));
+  h += listHTML(f.children, folderRow) + itemsHTML(f.items, limit);
   view.innerHTML = h;
   lastList = f.items;
 }
@@ -438,36 +597,63 @@ function renderBrowse() {
 function renderNarr() {
   const q = fold($('#q').value.trim());
   if (narrSel) {
+    const k = 'N:' + narrSel;
     const arr = items.filter(i => i.narr === narrSel).sort((a, b) => coll.compare(a.title, b.title));
-    let h = `<div class="hdr"><h3>${esc(narrSel)}</h3><button data-fav="${esc('N:' + narrSel)}">${isFav('N:' + narrSel) ? '♥' : '♡'}</button></div>`;
-    h += `<p class="small">${arr.length} verhalen</p>` + listHTML(arr.slice(0, limit), itemRow, Math.max(0, arr.length - limit));
+    const heard = arr.filter(listened).length;
+    let h = `<div class="narrhead"><h2>🎙 ${esc(narrSel)}</h2>` +
+      `<p class="small">${arr.length} verhalen · ${heard} beluisterd</p>` +
+      `<div class="ctrl small"><button data-fav="${esc(k)}">${isFav(k) ? '♥ Favoriet' : '♡ Favoriet'}</button>${shuffleBtn(k)}</div>` +
+      `<div class="ctrl">${starsHTML(k)}</div></div>`;
+    h += itemsHTML(arr, limit);
     view.innerHTML = h; lastList = arr; return;
   }
-  const arr = [...narrators.entries()].filter(([n]) => !q || fold(n).includes(q)).sort((a, b) => b[1] - a[1] || coll.compare(a[0], b[0]));
-  view.innerHTML = `<p class="small">${arr.length.toLocaleString('nl')} vertellers, gesorteerd op aantal verhalen. Typ bovenin om te filteren.</p>` +
-    listHTML(arr.slice(0, limit), ([n, c]) => narrRow(n, c), Math.max(0, arr.length - limit));
+  const hb = hideBagger();
+  const arr = [...narrators.entries()].filter(([n, c]) => {
+    const k = 'N:' + n, v = rateOf(k);
+    if (q && !fold(n).includes(q)) return false;
+    if (hb && v === -1) return false;
+    if (nf.fav && !isFav(k)) return false;
+    if (nf.rated && !(v > 0)) return false;
+    return c >= nf.min;
+  });
+  const sc = n => scoreKey(rateOf('N:' + n)) * 2 + (isFav('N:' + n) ? 1 : 0);
+  if (nf.sort === 'az') arr.sort((a, b) => coll.compare(a[0], b[0]));
+  else if (nf.sort === 'score') arr.sort((a, b) => sc(b[0]) - sc(a[0]) || b[1] - a[1]);
+  else arr.sort((a, b) => b[1] - a[1] || coll.compare(a[0], b[0]));
+  let h = '<div class="chips">' + sortSelect('nsortSel', NSORTS, nf.sort) +
+    `<button class="chip ${nf.fav ? 'on' : ''}" data-nf="fav">♥ Favorieten</button>` +
+    `<button class="chip ${nf.rated ? 'on' : ''}" data-nf="rated">★ Met score</button></div>`;
+  h += '<div class="chips">' + NMINS.map(m => `<button class="chip ${nf.min === m ? 'on' : ''}" data-nmin="${m}">${m ? m + '+ verhalen' : 'Alle aantallen'}</button>`).join('') + '</div>';
+  h += `<p class="small">${arr.length.toLocaleString('nl')} vertellers. Typ bovenin om op naam te zoeken.</p>`;
+  view.innerHTML = h + listHTML(arr.slice(0, limit), ([n, c]) => narrRow(n, c), Math.max(0, arr.length - limit));
 }
 
 function renderFav() {
   const keys = Object.entries(S.fav).filter(([, v]) => v.on).sort((a, b) => b[1].at - a[1].at).map(([k]) => k);
   const ns = keys.filter(k => k.startsWith('N:')).map(k => k.slice(2));
   const fs = keys.filter(k => k.startsWith('F:')).map(k => byPath.get(k.slice(2))).filter(Boolean);
-  const is = keys.filter(k => !k.includes(':') || !/^[NF]:/.test(k)).map(k => itemById.get(k)).filter(Boolean);
+  const gs = keys.filter(k => k.startsWith('G:')).map(k => groups.get(k.slice(2))).filter(Boolean);
+  const is = keys.filter(k => !/^[NFG]:/.test(k)).map(k => itemById.get(k)).filter(Boolean);
   let h = '';
+  if (gs.length) h += '<div class="hdr"><h3>Boeken</h3></div>' + `<ul class="list">${gs.map(groupRow).join('')}</ul>`;
   if (!keys.length) h = '<p class="msg">Nog geen favorieten. Tik op ♡ bij een verhaal, map of verteller.</p>';
+  else h += `<div class="ctrl small">${shuffleBtn('fav', '🔀 Shuffle uit al je favorieten')}</div>`;
   if (ns.length) h += '<div class="hdr"><h3>Vertellers</h3></div>' + listHTML(ns, n => narrRow(n, narrators.get(n) || 0));
   if (fs.length) h += '<div class="hdr"><h3>Mappen en boeken</h3></div>' + listHTML(fs, folderRow);
-  if (is.length) h += '<div class="hdr"><h3>Verhalen</h3></div>' + listHTML(is, itemRow);
+  if (is.length) h += '<div class="hdr"><h3>Verhalen</h3></div>' + itemsHTML(is, 1e9);
   view.innerHTML = h; lastList = is;
 }
 
 function renderRecent() {
-  const arr = Object.entries(S.pos).filter(([, p]) => !p.done).sort((a, b) => b[1].at - a[1].at)
+  const vis = Object.entries(S.pos).filter(([, p]) => !p.hidden);
+  const arr = vis.filter(([, p]) => !p.done).sort((a, b) => b[1].at - a[1].at)
     .map(([id]) => itemById.get(id)).filter(Boolean).slice(0, 100);
-  const done = Object.entries(S.pos).filter(([, p]) => p.done).sort((a, b) => b[1].at - a[1].at)
+  const done = vis.filter(([, p]) => p.done).sort((a, b) => b[1].at - a[1].at)
     .map(([id]) => itemById.get(id)).filter(Boolean).slice(0, 50);
-  let h = '<div class="hdr"><h3>Verder luisteren</h3></div>' + (arr.length ? listHTML(arr, itemRow) : '<p class="msg">Nog niets begonnen.</p>');
-  if (done.length) h += '<div class="hdr"><h3>Onlangs uitgeluisterd</h3></div>' + listHTML(done, itemRow);
+  let h = `<div class="hdr"><h3>Verder luisteren</h3>${arr.length ? '<button class="shuf" data-clearrecent="open">Lijst leegmaken</button>' : ''}</div>` +
+    (arr.length ? itemsHTML(arr, 1e9) : '<p class="msg">Nog niets begonnen.</p>');
+  if (done.length) h += '<div class="hdr"><h3>Onlangs uitgeluisterd</h3><button class="shuf" data-clearrecent="done">Lijst leegmaken</button></div>' + itemsHTML(done, 1e9);
+  h += '<p class="small">✕ haalt iets alleen uit deze lijst. Het blijft als beluisterd tellen, dus shuffle slaat het nog steeds over.</p>';
   view.innerHTML = h; lastList = arr.concat(done);
 }
 
@@ -487,7 +673,12 @@ function renderPlayer() {
   $('#miniTitle').textContent = it.title; $('#miniSub').textContent = it.narr || it.f.name;
   $('#miniPlay').textContent = playing ? '❚❚' : '▶︎'; $('#plPlay').textContent = playing ? '❚❚' : '▶︎';
   $('#plTitle').textContent = it.title;
-  $('#plNarr').textContent = it.narr ? '🎙 ' + it.narr : '';
+  const nk = 'N:' + it.narr;
+  $('#plNarrRow').hidden = !it.narr;
+  $('#plNarr').textContent = it.narr ? '🎙 ' + it.narr + (rateOf(nk) === -1 ? ' 👎' : rateOf(nk) > 0 ? ' ' + '★'.repeat(rateOf(nk)) : '') : '';
+  $('#plNarrFav').textContent = isFav(nk) ? '♥' : '♡'; $('#plNarrFav').classList.toggle('on', isFav(nk));
+  $('#plRate').innerHTML = starsHTML(it.id);
+  $('#miniSub').textContent = (player.shuffle ? '🔀 ' : '') + (it.narr || it.f.name);
   $('#plFolder').textContent = '📁 ' + it.f.p;
   $('#plTags').textContent = it.tags.join(' · ');
   $('#plSpeed').textContent = speed + '×';
@@ -495,22 +686,63 @@ function renderPlayer() {
   $('#plSleep').textContent = sl === 0 ? 'Slaaptimer uit' : sl === -1 ? 'Stop na dit bestand' : `Stop over ${Math.max(1, Math.round((player.sleepAt - Date.now()) / 60000))} min`;
   $('#plFav').textContent = isFav(it.id) ? '♥' : '♡'; $('#plFav').classList.toggle('on', isFav(it.id));
   $('#plScript').hidden = !it.script;
-  $('#plQueue').textContent = player.queue.length > 1 ? `Bestand ${player.qi + 1} van ${player.queue.length} in deze map` : '';
+  $('#plQueue').textContent = player.shuffle ? '🔀 Shuffle: alleen nog niet beluisterde verhalen' :
+    it.g && player.queue === it.g.items ? `Deel ${player.qi + 1} van ${it.g.items.length} van "${it.g.title}"` :
+    player.queue.length > 1 ? `Bestand ${player.qi + 1} van ${player.queue.length} in deze map` : '';
   progressUI();
 }
 let seeking = false;
 
 /* ---------------- gebeurtenissen ---------------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-fav],[data-it],[data-folder],[data-narr],[data-more],[data-topic],[data-tag],[data-chip],[data-playfolder]');
+  const t = e.target.closest('[data-grp],[data-playgrp],[data-unrecentg],[data-dur],[data-nf],[data-nmin],[data-unrecent],[data-clearrecent],[data-rate],[data-shuffle],[data-fav],[data-it],[data-folder],[data-narr],[data-more],[data-topic],[data-tag],[data-chip],[data-playfolder]');
   if (!t) return;
+  if (t.dataset.grp !== undefined) {
+    const k = t.dataset.grp; openGroups.has(k) ? openGroups.delete(k) : openGroups.add(k);
+    const y = scrollY; render(); scrollTo(0, y); return;
+  }
+  if (t.dataset.playgrp !== undefined) {
+    e.stopPropagation(); const g = groups.get(t.dataset.playgrp); if (!g) return;
+    player.shuffle = false; play(groupResume(g), g.items, true); return;
+  }
+  if (t.dataset.unrecentg !== undefined) {
+    e.stopPropagation(); const g = groups.get(t.dataset.unrecentg); const now = Date.now();
+    if (g) for (const it of g.items) { const p = S.pos[it.id]; if (p) { p.hidden = true; p.at = now; } }
+    touch(); render(); return;
+  }
+  if (t.dataset.dur !== undefined) { filt.dur = filt.dur === t.dataset.dur ? null : t.dataset.dur; limit = 150; render(); return; }
+  if (t.dataset.nf !== undefined) { nf[t.dataset.nf] = !nf[t.dataset.nf]; limit = 150; render(); return; }
+  if (t.dataset.nmin !== undefined) { nf.min = +t.dataset.nmin; limit = 150; render(); return; }
+  if (t.dataset.unrecent !== undefined) {
+    e.stopPropagation();
+    const p = S.pos[t.dataset.unrecent];
+    if (p) { p.hidden = true; p.at = Date.now(); touch(); }
+    render(); return;
+  }
+  if (t.dataset.clearrecent !== undefined) {
+    const done = t.dataset.clearrecent === 'done';
+    if (!confirm(done ? 'Lijst "Onlangs uitgeluisterd" leegmaken?' : 'Lijst "Verder luisteren" leegmaken? Je luisterposities blijven bewaard.')) return;
+    const now = Date.now();
+    for (const p of Object.values(S.pos)) if (!p.hidden && !!p.done === done) { p.hidden = true; p.at = now; }
+    touch(); render(); return;
+  }
+  if (t.dataset.rate !== undefined) {
+    e.stopPropagation();
+    const i = t.dataset.rate.lastIndexOf('|');
+    const key = t.dataset.rate.slice(0, i), v = +t.dataset.rate.slice(i + 1);
+    setRate(key, v);
+    if (v === -1 && rateOf(key) === -1) toast(key.startsWith('N:') ? 'Verteller gemarkeerd als bagger: verborgen bij zoeken en shuffle' : 'Gemarkeerd als bagger: verborgen bij zoeken en shuffle', 3500);
+    if (!$('#player').hidden) renderPlayer(); else render();
+    return;
+  }
+  if (t.dataset.shuffle !== undefined) { shuffle(shufflePool(t.dataset.shuffle)); return; }
   if (t.dataset.fav !== undefined) {
     e.stopPropagation(); const on = toggleFav(t.dataset.fav);
     t.classList.toggle('on', on); t.textContent = t.textContent.includes('Favoriet') ? (on ? '♥ Favoriet' : '♡ Favoriet') : (on ? '♥' : '♡');
     if (tab === 'fav') render();
     return;
   }
-  if (t.dataset.it !== undefined) { const it = items[+t.dataset.it]; openItem(it, tab === 'browse' || it.f.items.includes(it) ? folderQueue(it) : null); return; }
+  if (t.dataset.it !== undefined) { const it = items[+t.dataset.it]; openItem(it, it.g && grouping() ? it.g.items : folderQueue(it)); return; }
   if (t.dataset.folder !== undefined) { pushState(); tab = 'browse'; browsePath = t.dataset.folder; limit = 150; render(); scrollTo(0, 0); return; }
   if (t.dataset.narr !== undefined) { pushState(); tab = 'narr'; narrSel = t.dataset.narr; limit = 150; render(); scrollTo(0, 0); return; }
   if (t.dataset.more) { limit += 300; render(); return; }
@@ -521,8 +753,12 @@ document.addEventListener('click', e => {
     const f = byPath.get(t.dataset.playfolder); const aud = folderQueue(f.items[0] || { f });
     const lastId = (S.last['F:' + f.p] || {}).id;
     const it = aud.find(x => x.id === lastId && !(S.pos[x.id] || {}).done) || aud.find(x => !(S.pos[x.id] || {}).done) || aud[0];
-    if (it) play(it, aud, true);
+    if (it) { player.shuffle = false; play(it, aud, true); }
   }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'sortSel') { filt.sort = e.target.value; LS.set('lb_sort', filt.sort); limit = 150; render(); }
+  if (e.target.id === 'nsortSel') { nf.sort = e.target.value; LS.set('lb_nsort', nf.sort); limit = 150; render(); }
 });
 function pushState() { stack.push({ tab, browsePath, narrSel, q: $('#q').value, y: scrollY }); }
 $('#backBtn').onclick = () => { const s = stack.pop(); if (!s) return; tab = s.tab; browsePath = s.browsePath; narrSel = s.narrSel; $('#q').value = s.q; render(); scrollTo(0, s.y); };
@@ -535,7 +771,7 @@ $('#q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() =
 $('#mini').onclick = e => { if (e.target.id === 'miniPlay') return; $('#player').hidden = false; renderPlayer(); };
 $('#miniPlay').onclick = () => { audio.paused ? audio.play() : audio.pause(); };
 $('#plPlay').onclick = () => { audio.paused ? audio.play() : audio.pause(); };
-$('#plClose').onclick = () => { $('#player').hidden = true; };
+$('#plClose').onclick = () => { $('#player').hidden = true; render(); };
 $('#plBack').onclick = () => skip(-30);
 $('#plFwd').onclick = () => skip(30);
 $('#plPrev').onclick = prevTrack;
@@ -551,12 +787,15 @@ $('#plFav').onclick = () => { if (player.item) { toggleFav(player.item.id); rend
 $('#plScript').onclick = () => { if (player.item && player.item.script) window.open(`https://drive.google.com/file/d/${player.item.script}/view`, '_blank'); };
 $('#plDrive').onclick = () => { if (player.item) window.open(`https://drive.google.com/file/d/${player.item.id}/view`, '_blank'); };
 $('#plNarr').onclick = () => { if (!player.item || !player.item.narr) return; $('#player').hidden = true; pushState(); tab = 'narr'; narrSel = player.item.narr; render(); scrollTo(0, 0); };
-$('#plFolder').onclick = () => { if (!player.item) return; $('#player').hidden = true; pushState(); tab = 'browse'; browsePath = player.item.f.p; render(); scrollTo(0, 0); };
+$('#plNarrFav').onclick = () => { if (player.item && player.item.narr) { toggleFav('N:' + player.item.narr); renderPlayer(); } };
+$('#setBad').onchange = e => { LS.set('lb_showbad', e.target.checked); render(); };
+$('#setGroup').onchange = e => { LS.set('lb_group', e.target.checked); render(); };
+$('#plFolder').onclick =() => { if (!player.item) return; $('#player').hidden = true; pushState(); tab = 'browse'; browsePath = player.item.f.p; render(); scrollTo(0, 0); };
 setInterval(() => { if (!$('#player').hidden && player.sleepAt) renderPlayer(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { savePos(true); if (dirty) sync().catch(() => {}); } });
 
 /* instellingen */
-$('#setBtn').onclick = () => { $('#settings').hidden = false; $('#setAuto').checked = LS.get('lb_auto', true);
+$('#setBtn').onclick = () => { $('#settings').hidden = false; $('#setAuto').checked = LS.get('lb_auto', true); $('#setBad').checked = LS.get('lb_showbad', false); $('#setGroup').checked = grouping();
   $('#setSecret').value = ''; $('#setSecret').placeholder = LS.get('lb_secret') ? 'Client secret is opgeslagen' : 'Client secret (optioneel)';
   const ex = Auth.exp();
   $('#setStatus').textContent = (Auth.token() ? `Verbonden, token geldig tot ${new Date(ex).toLocaleTimeString('nl')}` : 'Niet verbonden') +
@@ -614,6 +853,6 @@ async function start(forceIndex) {
 
 (async () => {
   await Auth.handleRedirect();
-  try { swOk = await setupSW(); } catch (e) { console.warn('sw', e); swOk = false; }
+  setupSW().then(v => { swOk = v; }).catch(e => { console.warn('sw', e); swOk = false; });  // niet wachten: alleen nodig voor afspelen
   await start(false);
 })();

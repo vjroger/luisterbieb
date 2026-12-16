@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Luisterbieb">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 <title>Luisterbieb</title>
 </head>
 <body>
@@ -43,7 +43,8 @@
   <button id="plClose" class="icon" aria-label="Sluiten">⌄</button>
   <div class="art">🎧</div>
   <h2 id="plTitle"></h2>
-  <p id="plNarr" class="link"></p>
+  <div id="plNarrRow" class="ctrl"><span id="plNarr" class="link"></span><button id="plNarrFav" class="icon">♡</button></div>
+  <div id="plRate" class="ctrl"></div>
   <p id="plFolder" class="link small"></p>
   <p id="plTags" class="small"></p>
   <input id="plSeek" type="range" min="0" max="1000" value="0" step="1">
@@ -84,6 +85,8 @@
   </div>
   <h3>Afspelen</h3>
   <label class="small"><input id="setAuto" type="checkbox" checked> Volgende bestand in de map automatisch afspelen</label>
+  <label class="small"><input id="setGroup" type="checkbox" checked> Hoofdstukken samenvoegen tot één boek in de lijsten</label>
+  <label class="small"><input id="setBad" type="checkbox"> Bagger (👎) toch tonen bij zoeken en vertellers</label>
   <h3>Account</h3>
   <div class="ctrl small">
     <button id="setLogin">Opnieuw verbinden</button>
@@ -94,7 +97,7 @@
 
 <div id="toast" hidden></div>
 <audio id="audio" preload="metadata" playsinline></audio>
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

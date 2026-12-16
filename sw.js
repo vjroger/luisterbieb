@@ -1,5 +1,5 @@
 /* Luisterbieb service worker: app offline starten + audio van Google Drive streamen met het inlogtoken. */
-const VERSION = 'lb-1';
+const VERSION = 'lb-3';
 const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const MIME = { mp3: 'audio/mpeg', m4a: 'audio/mp4', m4b: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac',
   ogg: 'audio/ogg', opus: 'audio/ogg', webm: 'audio/webm' };
@@ -7,7 +7,7 @@ const MIME = { mp3: 'audio/mpeg', m4a: 'audio/mp4', m4b: 'audio/mp4', aac: 'audi
 let tok = null, tokExp = 0;
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
@@ -28,7 +28,7 @@ self.addEventListener('fetch', e => {
   // app-bestanden: eerst netwerk (updates), anders uit de cache
   e.respondWith((async () => {
     try {
-      const r = await fetch(e.request);
+      const r = await fetch(e.request, { cache: 'no-cache' });  // altijd hervalideren: html en js blijven bij elkaar passen
       if (r.ok && SHELL.some(s => u.pathname.endsWith('/' + s.replace('./', '')))) (await caches.open(VERSION)).put(e.request, r.clone());
       return r;
     } catch (err) {
