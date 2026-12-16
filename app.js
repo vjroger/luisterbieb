@@ -332,19 +332,30 @@ function grouping() { return LS.get('lb_group', true); }
 function groupResume(g) {
   return g.items.find(x => S.pos[x.id] && !S.pos[x.id].done) || g.items.find(x => !(S.pos[x.id] || {}).done) || g.items[0];
 }
+/* voortgang van een heel boek: beluisterde tijd / totale duur (zonder duren: per deel, ook half beluisterde delen) */
+function groupProg(g) {
+  let a = 0, b = 0;
+  for (const x of g.items) {
+    const p = S.pos[x.id] || {}, w = g.dur ? (x.dur || 0) : 1;
+    b += w;
+    a += p.done ? w : p.d ? w * Math.min(1, (p.t || 0) / p.d) : 0;
+  }
+  return b ? a / b : 0;
+}
 function groupRow(g) {
   const k = 'G:' + g.key;
   const heard = g.items.filter(x => (S.pos[x.id] || {}).done).length;
+  const gp = groupProg(g);
   const open = openGroups.has(g.key);
-  const sub = [rateBadge(k), '☰ ' + g.items.length, g.dur ? '⏱ ' + fmtDur(g.dur) : fmtMB(g.size), heard ? `✓ ${heard}/${g.items.length}` : ''].filter(Boolean).join(' — ');
+  const sub = [rateBadge(k), '☰ ' + g.items.length, g.dur ? '⏱ ' + fmtDur(g.dur) : fmtMB(g.size), heard ? `✓ ${heard}/${g.items.length}` : ''];
   const narr = g.narr && tab !== 'narr' ? `<span class="who" data-narr="${esc(g.narr)}">🎙 ${esc(g.narr)}</span>` : '';
   const cur = player.item && player.item.g === g;
   let h = `<li data-grp="${esc(g.key)}" class="grp r2${cur ? ' cur' : ''}">${icon(open ? '📖' : '📚', g.cover)}<div class="tx"><b>${esc(g.title)} <span class="caret">${open ? '▾' : '▸'}</span></b></div>` +
     `<div class="btns">${tab === 'recent' ? `<button class="fav" data-unrecentg="${esc(g.key)}" title="Uit deze lijst halen">✕</button>` : ''}` +
     `<button class="fav ${isFav(k) ? 'on' : ''}" data-fav="${esc(k)}">${isFav(k) ? '♥' : '♡'}</button>` +
     `<button class="fav" data-playgrp="${esc(g.key)}" title="Afspelen">▶︎</button></div>` +
-    `<div class="meta">${metaLine(g.author, g.narr, narr)}<small>${esc(sub)}</small>` +
-    (heard ? `<div class="prog"><div style="width:${(heard / g.items.length * 100).toFixed(1)}%"></div></div>` : '') + `</div></li>`;
+    `<div class="meta">${metaLine(g.author, g.narr, narr, sub)}` +
+    (gp > 0 && gp < 1 ? `<div class="prog"><div style="width:${(gp * 100).toFixed(1)}%"></div></div>` : '') + `</div></li>`;
   if (open) h += `<li data-part="1" class="subctl"><button class="shuf" data-shufgrp="${esc(g.key)}">🔀 Hoofdstukken door elkaar</button>` +
     `<span class="rate-sm">${starsHTML(k)}</span></li>` + g.items.map(it => itemRow(it).replace('<li ', '<li data-part="1" ')).join('');
   return h;
@@ -542,7 +553,7 @@ function icon(ic, cover) {
 function itemRow(it) {
   const pr = progOf(it);
   const ic = it.kind === 'a' ? (pr === 1 ? '✓' : '🎧') : it.kind === 'b' ? '📖' : '🎬';
-  const sub = [rateBadge(it.id), it.dur ? '⏱ ' + fmtDur(it.dur) : '', it.tags.slice(0, 4).join(' · '), it.dur ? '' : fmtMB(it.size)].filter(Boolean).join(' — ');
+  const sub = [rateBadge(it.id), it.dur ? '⏱ ' + fmtDur(it.dur) : fmtMB(it.size)];
   const nk = 'N:' + it.narr;
   const narr = it.narr && tab !== 'narr' ? `<span class="who" data-narr="${esc(it.narr)}">🎙 ${esc(it.narr)}${isFav(nk) ? ' ♥' : ''}${rateOf(nk) === -1 ? ' 👎' : ''}</span>` : '';
   const cov = it.g && grouping() ? '' : it.cover;  // hoofdstukken binnen een boek: geen herhaalde cover
@@ -551,14 +562,18 @@ function itemRow(it) {
     `<div class="btns">${tab === 'recent' ? `<button class="fav" data-unrecent="${esc(it.id)}" title="Uit deze lijst halen">✕</button>` : ''}` +
     `<button class="fav ${isFav(it.id) ? 'on' : ''}" data-fav="${esc(it.id)}">${isFav(it.id) ? '♥' : '♡'}</button>` +
     (it.kind === 'a' ? `<button class="fav" data-it="${it.n}" title="Afspelen">▶︎</button>` : it.kind === 'b' ? `<button class="fav" data-it="${it.n}" title="Lezen / voorlezen">🗣</button>` : '') +
-    `</div><div class="meta">${metaLine(author, it.narr, narr)}<small>${esc(sub)}</small>` +
-    (pr !== null && pr < 1 ? `<div class="prog"><div style="width:${(pr * 100).toFixed(1)}%"></div></div>` : '') + `</div></li>`;
+    `</div><div class="meta">${metaLine(author, it.narr, narr, sub, it.tags.slice(0, 8))}` +
+    (pr > 0 && pr < 1 ? `<div class="prog"><div style="width:${(pr * 100).toFixed(1)}%"></div></div>` : '') + `</div></li>`;
 }
 /* auteur en verteller op één regel; is de auteur zelf de verteller, dan maar één keer */
-function metaLine(author, narrName, narrHTML) {
-  const a = author && fold(author) !== fold(narrName || '') ? `<span class="by">${esc(author)}</span>` : '';
-  if (!a && !narrHTML) return '';
-  return `<span class="ln">${a}${a && narrHTML ? ' · ' : ''}${narrHTML}</span>`;
+/* alles op één regel: wat niet meer past valt in zijn geheel weg (geen halve woorden, geen tweede regel) */
+function metaLine(author, narrName, narrHTML, facts = [], tags = []) {
+  const p = facts.filter(Boolean).map(esc);
+  if (author && fold(author) !== fold(narrName || '')) p.push(`<span class="by">${esc(author)}</span>`);
+  if (narrHTML) p.push(narrHTML);
+  const seen = new Set();
+  for (const t of tags) { const k = fold(t).replace(/[^a-z0-9+]/g, ''); if (k.length < 2 || seen.has(k)) continue; seen.add(k); p.push(esc(t)); }
+  return p.length ? `<div class="pcs">${p.map(x => `<span class="pc">${x}</span>`).join('')}</div>` : '';
 }
 function folderRow(f) {
   const k = 'F:' + f.p;

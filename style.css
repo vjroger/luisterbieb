@@ -76,6 +76,11 @@ ul.list li.r2 > .btns { grid-area: btns; }
 ul.list li.r2 > .meta { grid-area: meta; min-width: 0; }
 ul.list li.r2 > .meta:empty { display: none; }
 ul.list li .meta { font-size: 13px; line-height: 1.35; color: var(--mut); }
+/* één regel; stukjes die niet passen schuiven naar een tweede regel die onzichtbaar is */
+ul.list li .meta .pcs { display: flex; flex-wrap: wrap; height: 1.35em; overflow: hidden; }
+ul.list li .meta .pc { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+ul.list li .meta .pc + .pc::before { content: '·'; padding: 0 5px; color: var(--mut); }
+ul.list li .meta .prog { height: 2px; margin-top: 4px; }
 ul.list li .meta .ln { display: inline; }
 ul.list li .meta .who { margin: 0; padding: 0; display: inline; color: var(--acc2); font-size: 13px; }
 ul.list li .meta small { display: inline; color: var(--mut); font-size: 13px; overflow-wrap: anywhere; }
