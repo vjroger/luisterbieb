@@ -393,10 +393,15 @@ function renderSearch() {
   const q = $('#q').value.trim();
   let h = '<div class="chips">' + `<button class="chip ${filt.audioOnly ? 'on' : ''}" data-chip="audio">Alleen audio</button>` +
     topics.map(t => `<button class="chip ${filt.topic === t ? 'on' : ''}" data-topic="${esc(t)}">${esc(t)}</button>`).join('') + '</div>';
+  // tweede rij: alleen tags die in de huidige resultaten voorkomen, met aantal
+  const res = matchItems(q);
+  const tc = new Map();
+  for (const it of res) for (const t of it.tags) { const k = t.toLowerCase(); if (!filt.tags.has(k)) tc.set(k, (tc.get(k) || 0) + 1); }
+  const avail = [...tc.entries()].filter(([, c]) => c < res.length || res.length < 3).sort((a, b) => b[1] - a[1]).slice(0, 50);
   h += '<div class="chips">' + [...filt.tags].map(t => `<button class="chip on" data-tag="${esc(t)}">${esc(tagName(t))} ✕</button>`).join('') +
-    topTags.filter(t => !filt.tags.has(t)).map(t => `<button class="chip" data-tag="${esc(t)}">${esc(tagName(t))}</button>`).join('') + '</div>';
+    avail.map(([t, c]) => `<button class="chip" data-tag="${esc(t)}">${esc(tagName(t))} <span class="cnt">${c.toLocaleString('nl')}</span></button>`).join('') + '</div>';
   if (!q && !filt.tags.size && !filt.topic) {
-    h += '<p class="msg">Typ een titel, verteller of onderwerp, of kies hierboven een tag.</p>';
+    h += '<p class="msg">Typ een titel, verteller of onderwerp, of kies hierboven een onderdeel of tag.</p>';
     view.innerHTML = h; return;
   }
   if (q) {
@@ -406,7 +411,6 @@ function renderSearch() {
     const fs = folders.filter(f => f.p && f.parts[0] !== '5 GWA' && f.items.length && fold(f.name).includes(fq) && (!filt.topic || f.parts[0] === filt.topic)).slice(0, 12);
     if (fs.length) h += '<div class="hdr"><h3>Mappen</h3></div>' + listHTML(fs, folderRow);
   }
-  const res = matchItems(q);
   h += `<div class="hdr"><h3>Bestanden</h3><span class="small">${res.length.toLocaleString('nl')}</span></div>`;
   h += res.length ? listHTML(res.slice(0, limit), itemRow, Math.max(0, res.length - limit)) : '<p class="msg">Niets gevonden.</p>';
   view.innerHTML = h;
