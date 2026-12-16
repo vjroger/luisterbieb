@@ -443,7 +443,7 @@ function directUrl(it) { return `https://www.googleapis.com/drive/v3/files/${enc
 function folderQueue(it) { return it.f.items.filter(x => x.kind === 'a'); }
 
 function openItem(it, queue) {
-  if (it.kind === 'b' && typeof Reader !== 'undefined') { Reader.open(it); return; }
+  if (it.kind !== 'a' && typeof Reader !== 'undefined') { Reader.open(it); return; }  // e-books in de lezer, video's in de app
   if (it.kind !== 'a') { window.open(`https://drive.google.com/file/d/${encodeURIComponent(it.id)}/view`, '_blank'); return; }
   player.shuffle = false; player.pool = null;
   play(it, queue || folderQueue(it), true);
@@ -566,7 +566,7 @@ function itemRow(it) {
   return `<li data-it="${it.n}" class="r2${player.item === it ? ' cur' : ''}${isBagger(it) ? ' bad' : ''}">${icon(ic, cov)}<div class="tx"><b>${esc(it.title)}</b></div>` +
     `<div class="btns">${tab === 'recent' ? `<button class="fav" data-unrecent="${esc(it.id)}" title="Uit deze lijst halen">✕</button>` : ''}` +
     `<button class="fav ${isFav(it.id) ? 'on' : ''}" data-fav="${esc(it.id)}">${isFav(it.id) ? '♥' : '♡'}</button>` +
-    (it.kind === 'a' ? `<button class="fav" data-it="${it.n}" title="Afspelen">▶︎</button>` : it.kind === 'b' ? `<button class="fav" data-it="${it.n}" title="Lezen / voorlezen">🗣</button>` : '') +
+    (it.kind === 'a' ? `<button class="fav" data-it="${it.n}" title="Afspelen">▶︎</button>` : it.kind === 'b' ? `<button class="fav" data-it="${it.n}" title="Lezen / voorlezen">🗣</button>` : `<button class="fav" data-it="${it.n}" title="Video">▶︎</button>`) +
     `</div><div class="meta">${metaLine(author, it.narr, narr, sub, it.tags.slice(0, 8))}` +
     (pr > 0 && pr < 1 ? `<div class="prog"><div style="width:${(pr * 100).toFixed(1)}%"></div></div>` : '') + `</div></li>`;
 }

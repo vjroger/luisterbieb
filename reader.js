@@ -2,7 +2,7 @@
    met de stemmen van het toestel (Web Speech API). Positie wordt per boek bewaard en gesynchroniseerd. */
 'use strict';
 const Reader = (() => {
-  const SUPPORTED = new Set(['epub', 'pdf', 'docx', 'rtf', 'txt', 'htm', 'html']);
+  const SUPPORTED = new Set(['epub', 'pdf', 'docx', 'rtf', 'txt', 'htm', 'html', 'mobi', 'azw3', 'azw', 'prc']);
   let book = null;           // { it, chapters: [{ title, paras: [] }] }
   let ci = 0, pi = 0;        // hoofdstuk, alinea
   let speaking = false, utt = null, chunkQ = [], rate = +LS.get('lb_ttsrate', 1), voiceName = LS.get('lb_voice', '');
@@ -119,12 +119,123 @@ const Reader = (() => {
       if (clean(cur)) paras.push(clean(cur));
       if (paras.length) chapters.push({ title: 'Pagina ' + n, paras });
     }
-    // onleesbare tekst (lettertypen zonder tekenkoppeling of een scan): dan niet voorlezen
+    pdfDoc = doc;
+    // onleesbare tekst (lettertypen zonder tekenkoppeling of een scan): dan alleen de pagina's tonen
     const all = chapters.flatMap(c => c.paras).join(' ').slice(0, 20000);
     const letters = (all.match(/[a-zà-ÿ]/gi) || []).length;
-    if (!chapters.length || letters < all.replace(/\s/g, '').length * 0.6)
-      throw new Error('Deze pdf heeft geen leesbare tekst (gescand of met een vreemd lettertype). Voorlezen lukt daarom niet; je kunt hem wel in Drive openen.');
+    if (!chapters.length || letters < all.replace(/\s/g, '').length * 0.6) return [];
     return chapters;
+  }
+  let pdfDoc = null;
+
+  /* ---------- pdf als pagina's (zoals het boek eruitziet; ook voor scans) ---------- */
+  let pageObs = null;
+  async function renderPages(startPage) {
+    const box = $('#rdText');
+    box.classList.add('pages');
+    if (pageObs) pageObs.disconnect();
+    const first = await pdfDoc.getPage(1);
+    const vp1 = first.getViewport({ scale: 1 });
+    const n = pdfDoc.numPages;
+    box.innerHTML = Array.from({ length: n }, (_, i) => `<div class="pg" data-n="${i + 1}" style="aspect-ratio:${vp1.width}/${vp1.height}"><span>${i + 1}</span></div>`).join('');
+    const W = box.clientWidth - 8;
+    const busy = new Set();
+    pageObs = new IntersectionObserver(async ents => {
+      for (const e of ents) {
+        const el = e.target, k = +el.dataset.n;
+        if (!e.isIntersecting) {  // ver uit beeld: canvas weggooien (geheugen van de telefoon)
+          if (el.querySelector('canvas') && Math.abs(el.getBoundingClientRect().top) > box.clientHeight * 6) el.querySelector('canvas').remove();
+          continue;
+        }
+        if (el.querySelector('canvas') || busy.has(k)) continue;
+        busy.add(k);
+        try {
+          const pg = await pdfDoc.getPage(k);
+          const vp0 = pg.getViewport({ scale: 1 });
+          const sc = W / vp0.width * Math.min(2, devicePixelRatio || 1);
+          const vp = pg.getViewport({ scale: sc });
+          const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+          await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+          el.style.aspectRatio = `${vp0.width}/${vp0.height}`;
+          el.append(cv);
+        } catch (err) { /* pagina overslaan */ }
+        busy.delete(k);
+      }
+    }, { root: box, rootMargin: '800px 0px' });
+    box.querySelectorAll('.pg').forEach(el => pageObs.observe(el));
+    const pgs = [...box.querySelectorAll('.pg')];
+    box.onscroll = () => {  // welke pagina staat er nu in beeld (bovenste derde van het scherm)
+      if (box.dataset.t) return; box.dataset.t = 1;
+      setTimeout(() => { delete box.dataset.t; const y = box.scrollTop + box.clientHeight / 3; let lo = 0, hi = pgs.length - 1;
+        while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (pgs[mid].offsetTop <= y) lo = mid; else hi = mid - 1; }
+        savePage(lo + 1, n); }, 400);
+    };
+    const tgt = box.querySelector(`.pg[data-n="${startPage || 1}"]`);
+    if (tgt) tgt.scrollIntoView({ block: 'start' });
+    $('#rdChap').textContent = `${n} pagina's`;
+  }
+  let lastSaved = 0;
+  function savePage(k, n) {
+    if (!book) return;
+    const p = S.pos[book.it.id] || {};
+    S.pos[book.it.id] = { ...p, page: k, t: k - 1, d: n, at: Date.now(), book: 1, done: k >= n };
+    $('#rdChap').textContent = `Pagina ${k} van ${n}`;
+    touch();
+  }
+
+  /* ---------- mobi / azw3 (Kindle zonder DRM) ---------- */
+  function palmdoc(src) {
+    const out = [];
+    for (let i = 0; i < src.length;) {
+      const c = src[i++];
+      if (c === 0 || (c >= 9 && c <= 0x7f)) out.push(c);
+      else if (c <= 8) { for (let k = 0; k < c && i < src.length; k++) out.push(src[i++]); }
+      else if (c >= 0xc0) out.push(32, c ^ 0x80);
+      else { const v = (c << 8) | src[i++], dist = (v >> 3) & 0x7ff, len = (v & 7) + 3; for (let k = 0; k < len; k++) out.push(out[out.length - dist]); }
+    }
+    return Uint8Array.from(out);
+  }
+  function parseMobi(buf) {
+    const dv = new DataView(buf), u8 = new Uint8Array(buf);
+    const nrec = dv.getUint16(76), off = i => dv.getUint32(78 + i * 8);
+    const r0 = off(0);
+    const comp = dv.getUint16(r0), count = dv.getUint16(r0 + 8), enc = dv.getUint16(r0 + 12);
+    if (enc !== 0) throw new Error('Dit Kindle-boek heeft kopieerbeveiliging (DRM); openen lukt niet.');
+    if (comp === 17480) throw new Error('Dit Kindle-boek gebruikt een compressie die ik niet ken.');
+    const isMobi = dec8(u8.subarray(r0 + 16, r0 + 20)) === 'MOBI';
+    const hlen = isMobi ? dv.getUint32(r0 + 20) : 0;
+    const codepage = isMobi ? dv.getUint32(r0 + 28) : 1252;
+    const flags = isMobi && hlen >= 0xE4 ? dv.getUint16(r0 + 16 + 0xE2) : 0;
+    const parts = [];
+    for (let i = 1; i <= count && i < nrec; i++) {
+      let rec = u8.subarray(off(i), i + 1 < nrec ? off(i + 1) : u8.length);
+      rec = rec.subarray(0, rec.length - trailing(rec, flags));
+      parts.push(comp === 2 ? palmdoc(rec) : rec);
+    }
+    const all = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
+    let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+    const html = new TextDecoder(codepage === 65001 ? 'utf-8' : 'windows-1252').decode(all);
+    const chapters = [];
+    for (const piece of html.split(/<mbp:pagebreak\s*\/?>/i)) {
+      const c = htmlParas(piece, 'text/html');
+      if (c.paras.join('').length < 40) continue;
+      chapters.push({ title: c.title || 'Hoofdstuk ' + (chapters.length + 1), paras: c.paras });
+    }
+    return chapters.length > 1 ? chapters : split(chapters.flatMap(c => c.paras));
+  }
+  const dec8 = b => String.fromCharCode(...b);
+  function trailing(rec, flags) {
+    let num = 0, f = flags >> 1;
+    while (f) {
+      if (f & 1) {  // grootte van een extra stukje achteraan, achterstevoren gecodeerd
+        let pos = rec.length - num, bit = 0, res = 0;
+        while (pos > 0) { const v = rec[--pos]; res |= (v & 0x7f) << bit; bit += 7; if ((v & 0x80) || bit >= 28) break; }
+        num += res;
+      }
+      f >>= 1;
+    }
+    if (flags & 1) num += (rec[rec.length - num - 1] & 3) + 1;
+    return Math.min(num, rec.length);
   }
 
   async function load(it) {
@@ -143,6 +254,7 @@ const Reader = (() => {
     if (ext === 'epub') return parseEpub(buf);
     if (ext === 'pdf') return parsePdf(buf);
     if (ext === 'docx') return parseDocx(buf);
+    if (ext === 'mobi' || ext === 'azw3' || ext === 'azw' || ext === 'prc') return parseMobi(buf);
     const txt = new TextDecoder().decode(buf);
     if (ext === 'rtf') return parseRtf(txt);
     if (ext === 'htm' || ext === 'html') return split(htmlParas(txt, 'text/html').paras);
@@ -151,23 +263,48 @@ const Reader = (() => {
 
   /* ---------- weergave ---------- */
   const R = () => $('#reader');
+  const VIDEO_OK = new Set(['mp4', 'm4v', 'mov', 'webm']);
+  function setMode(m) {  // 'text' (voorlezen), 'pages' (pdf-pagina's) of 'video'
+    mode = m;
+    R().dataset.mode = m;
+    $('#rdText').classList.toggle('pages', m === 'pages');
+    if (m !== 'pages') $('#rdText').onscroll = null;
+    $('#rdMode').hidden = !(pdfDoc && book && book.chapters.length);
+    $('#rdMode').textContent = m === 'pages' ? '📝 Tekst & voorlezen' : '📄 Pagina\'s';
+  }
+  let mode = 'text';
   async function open(it) {
-    if (!SUPPORTED.has(it.ext)) {
-      toast(`.${it.ext} kan ik niet voorlezen; ik open hem in Drive.`, 4000);
-      window.open(`https://drive.google.com/file/d/${encodeURIComponent(it.id)}/view`, '_blank'); return;
-    }
-    stop();
+    stop(); pdfDoc = null; book = null;
+    if (pageObs) pageObs.disconnect();
     if (!audio.paused) audio.pause();
     R().hidden = false;
     $('#rdTitle').textContent = it.title;
+    $('#rdChap').textContent = '';
+    if (it.kind === 'v') {
+      if (!VIDEO_OK.has(it.ext)) { R().hidden = true; toast(`.${it.ext}-video's kan de iPhone niet afspelen; ik open hem in Drive.`, 4000); window.open(`https://drive.google.com/file/d/${encodeURIComponent(it.id)}/view`, '_blank'); return; }
+      book = { it, chapters: [] }; setMode('video');
+      $('#rdText').innerHTML = `<video controls playsinline preload="metadata" src="${streamUrl(it)}"></video>`;
+      const v = $('#rdText video'), p = S.pos[it.id] || {};
+      v.addEventListener('loadedmetadata', () => { if (p.t && !p.done) v.currentTime = p.t; }, { once: true });
+      v.addEventListener('timeupdate', () => { if (Date.now() - lastSaved < 5000) return; lastSaved = Date.now(); S.pos[it.id] = { t: v.currentTime, d: v.duration || 0, at: Date.now(), done: v.duration && v.currentTime > v.duration - 20 }; touch(); });
+      return;
+    }
+    if (!SUPPORTED.has(it.ext)) {
+      R().hidden = true; toast(`.${it.ext} kan ik niet openen; ik open hem in Drive.`, 4000);
+      window.open(`https://drive.google.com/file/d/${encodeURIComponent(it.id)}/view`, '_blank'); return;
+    }
+    setMode('text');
     $('#rdText').innerHTML = '<p class="small">Bezig met laden…</p>';
     try {
       const chapters = await load(it);
-      if (!chapters.length) throw new Error('Geen tekst gevonden in dit boek.');
       book = { it, chapters };
       const p = S.pos[it.id] || {};
+      if (!chapters.length && pdfDoc) { setMode('pages'); await renderPages(p.page || 1); toast('Deze pdf heeft geen leesbare tekst, dus voorlezen kan niet. Je ziet de pagina\'s.', 5000); return; }
+      if (!chapters.length) throw new Error('Geen tekst gevonden in dit boek.');
+      if (pdfDoc && LS.get('lb_pdfmode', 'pages') === 'pages') { setMode('pages'); await renderPages(p.page || 1); return; }
       ci = Math.min(p.ch || 0, chapters.length - 1); pi = p.para || 0;
       S.pos[it.id] = { ...p, t: p.t || 0, d: chapters.length, ch: ci, para: pi, at: Date.now(), book: 1 }; touch();
+      setMode('text');
       renderChapter(true);
     } catch (e) {
       $('#rdText').innerHTML = `<p>Kon dit boek niet openen: ${esc(e.message || String(e))}</p><p><a href="https://drive.google.com/file/d/${encodeURIComponent(it.id)}/view" target="_blank">Openen in Drive</a></p>`;
@@ -248,7 +385,7 @@ const Reader = (() => {
   }
 
   /* ---------- knoppen ---------- */
-  $('#rdClose').onclick = () => { stop(); R().hidden = true; book = null; if (typeof render === 'function') render(); };
+  $('#rdClose').onclick = () => { stop(); if (pageObs) pageObs.disconnect(); $('#rdText').innerHTML = ''; pdfDoc = null; R().hidden = true; book = null; if (typeof render === 'function') render(); };
   $('#rdPlay').onclick = toggle;
   $('#rdPrevC').onclick = () => jump(-1, 0);
   $('#rdNextC').onclick = () => jump(1, 0);
@@ -270,6 +407,22 @@ const Reader = (() => {
     const p = e.target.closest('p[data-pi]'); if (!p || !book) return;
     const was = speaking; stop(); pi = +p.dataset.pi; mark(); if (was) play(); else renderChapter();
   });
+  $('#rdMode').onclick = async () => {
+    if (!book || !pdfDoc) return;
+    stop();
+    if (mode === 'pages') {
+      LS.set('lb_pdfmode', 'text'); if (pageObs) pageObs.disconnect();
+      const p = S.pos[book.it.id] || {};
+      // naar de tekst van ongeveer dezelfde pagina
+      const want = 'Pagina ' + (p.page || 1);
+      ci = Math.max(0, book.chapters.findIndex(c => c.title === want)); pi = 0;
+      setMode('text'); renderChapter(true); mark();
+    } else {
+      LS.set('lb_pdfmode', 'pages');
+      const m = /Pagina (\d+)/.exec(book.chapters[ci].title);
+      setMode('pages'); await renderPages(m ? +m[1] : 1);
+    }
+  };
   $('#rdDrive').onclick = () => { if (book) window.open(`https://drive.google.com/file/d/${encodeURIComponent(book.it.id)}/view`, '_blank'); };
   if (synth) synth.onvoiceschanged = () => {};
   document.addEventListener('visibilitychange', () => { if (document.hidden && speaking) toast(''); });

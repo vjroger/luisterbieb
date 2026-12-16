@@ -108,6 +108,14 @@ ul.list li[data-part].r2 { padding-left: 26px; }
 #rdBar .icon { font-size: 22px; }
 #rdBar .big2 { flex: 1; font-size: 17px; padding: 12px; border-radius: 24px; background: var(--acc); color: #fff; }
 #reader .small2 { justify-content: center; gap: 8px; padding-bottom: 6px; }
+#reader[data-mode="pages"] #rdBar, #reader[data-mode="pages"] #rdRate, #reader[data-mode="pages"] #rdVoice,
+#reader[data-mode="video"] #rdBar, #reader[data-mode="video"] #rdRate, #reader[data-mode="video"] #rdVoice, #reader[data-mode="video"] #rdMode { display: none; }
+#rdText { position: relative; }
+#rdText.pages { padding: 0; background: #2a2a30; border-radius: 8px; }
+#rdText .pg { position: relative; width: calc(100% - 8px); margin: 4px auto 8px; background: #fff; border-radius: 2px; }
+#rdText .pg span { position: absolute; top: 45%; width: 100%; text-align: center; color: #999; font: 14px system-ui; }
+#rdText .pg canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#rdText video { width: 100%; max-height: 70vh; background: #000; border-radius: 8px; }
 ul.list li .tx { flex: 1; min-width: 0; }
 ul.list li .tx b { display: block; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
 ul.list li .tx small { display: block; color: var(--mut); font-size: 12.5px; margin-top: 2px; overflow-wrap: anywhere; }
