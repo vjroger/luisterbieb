@@ -158,6 +158,44 @@ async function loadIndex(force = false) {
   return JSON.parse(txt);
 }
 
+/* Buiten GWA staan er geen [tags] in de bestandsnamen. Daar maak ik onderwerpen uit de mapindeling en uit woorden in titel en map. */
+const SUBJ = [
+  ['BDSM', /bdsm|bondage|dominan|domina|submissi|\bsub\b|kink|fetish|spank|shibari|\brope|slave|slaaf|\bmaster|mistress|meesteres|fansadox/i],
+  ['Romance', /romance|romantic|romantisch|liefde|\blove\b|lover|minnaar/i],
+  ['Paranormaal', /paranormal|demon|vampir|werewolf|shifter|monster|alien|ghost|incubus|succubus|fae\b|dragon/i],
+  ['Lesbisch', /lesbian|lesbisch|sapphic|\bf\/f\b|girl on girl/i],
+  ['Gay', /\bgay\b|\bm\/m\b|homo/i],
+  ['Taboe', /taboo|taboe|forbidden|verboden|\bstep ?(brother|sister|dad|mom|son|daughter)/i],
+  ['Trio & groep', /m[eé]nage|threesome|trio|foursome|gangbang|orgy|orgie|group sex|groepsseks/i],
+  ['Swingers & delen', /swing|wife ?shar|hotwife|cuckold|open relationship/i],
+  ['Exhibitionisme', /public|exhibition|voyeur|in het openbaar/i],
+  ['Oraal', /\boral|cunnilingus|fellatio|blow ?job|\bblow (him|her|each)|pijp|beffen|lick/i],
+  ['Anaal', /\banal\b|anaal/i],
+  ['Massage', /massage|lingam|yoni/i],
+  ['Tantra', /tantra|tantric|tao(ist|ism)?\b|chi kung|ecstasy/i],
+  ['Dirty talk', /dirty ?talk|talk dirty|sexting|phone sex/i],
+  ['Fantasie & rollenspel', /fantas|roleplay|role ?play|sex games|\bgames?\b|spel(len|letjes)/i],
+  ['Kama Sutra & standjes', /kama ?sutra|positions?\b|standje/i],
+  ['Orgasme', /orgasm|g-?spot|squirt|ejacul|climax|edging/i],
+  ['Prostaat', /prostat|pegging/i],
+  ['Uithoudingsvermogen', /premature|erecti|stamina|last longer|potentie/i],
+  ['Relatie', /relationship|marriage|couples?\b|relatie|communicat/i],
+  ['Studie & geschiedenis', /\bstudies\b|history|histor|science|psycholog|anthropolog|research/i],
+  ['Masturbatie', /masturbat|self[- ]pleasure|solo sex/i],
+  ['Boss & kantoor', /billionaire|\bboss\b|\bceo\b|office|kantoor|baas/i],
+  ['MILF & ouder', /milf|cougar|older woman|older man|daddy/i],
+  ['Vreemdgaan', /cheat|affair|vreemdg|overspel|unfaithful/i],
+  ['Eerste keer', /first time|virgin|maagd|eerste keer/i]
+];
+function addSubjectTags(tags, P, title) {
+  const have = new Set(tags.map(t => t.toLowerCase()));
+  const add = t => { if (!have.has(t.toLowerCase())) { have.add(t.toLowerCase()); tags.push(t); } };
+  for (const p of P) { if (/^audio$/i.test(p)) add('Audio'); else if (/^(books|boeken)$/i.test(p)) add('Boek'); else if (/^video$/i.test(p)) add('Video'); }
+  if (P[0] === '2 Better sex' && P[1]) add(P[1]);
+  const text = title + ' ' + P.slice(1).join(' ');
+  for (const [t, re] of SUBJ) if (re.test(text)) add(t);
+}
+
 function folderOf(p) {
   let f = byPath.get(p);
   if (f) return f;
@@ -195,6 +233,7 @@ function buildModel(idx) {
     } else if (P[0] === '5 GWA') { group = P[1] || ''; subject = P[2] || ''; }
     else { subject = P.slice(1).join(' / '); }
     const kind = AUD.has(ext) ? 'a' : BOOK.has(ext) ? 'b' : 'v';
+    if (P[0] !== '5 GWA') addSubjectTags(tags, P, title);
     const it = { n: items.length, f, name, title: title || name, tags, narr, subject, group, id, size, dur: typeof dur === 'number' ? dur : 0, script, ext, kind };
     it.hay = fold([it.title, tags.join(' '), narr, subject, P[0] || ''].join(' '));
     items.push(it);
