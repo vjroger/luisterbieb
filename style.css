@@ -72,6 +72,41 @@ select.sel { flex: none; font: inherit; font-size: 13px; color: var(--fg); backg
 .chip.sc-chip.on { background: #b88318; color: #fff; }
 .chip.bad-chip.on { background: #6b2232; color: #fff; }
 .chip.nf-chip.on { background: #c94a38; color: #fff; }
+.fwrap { position: relative; margin: 2px 0 8px; z-index: 7; }
+.fbar { position: relative; z-index: 9; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.fbar.cols4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.fback { position: fixed; inset: 0; z-index: 7; background: rgba(0, 0, 0, .3); }
+.fbtn { position: relative; display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 0; width: 100%; padding: 8px 3px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--bg3); font-size: 12px; font-weight: 600; color: var(--fg); white-space: nowrap; }
+.fbtn .flbl { overflow: hidden; text-overflow: ellipsis; }
+.fbtn .chev { font-style: normal; font-size: 9.5px; color: var(--mut); flex: none; }
+.fbtn.has { border-color: rgba(224, 96, 126, .68); background: rgba(224, 96, 126, .15); color: #fff; }
+.fbtn.has .chev { color: var(--acc2); }
+.fbtn.open { background: var(--acc); border-color: var(--acc); color: #fff; }
+.fbtn.open .chev { color: #fff; }
+.fbtn .fbadge { position: absolute; top: -5px; right: -2px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 99px; background: var(--acc); color: #fff; font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; box-shadow: 0 1px 4px #000a; font-variant-numeric: tabular-nums; pointer-events: none; }
+.fbtn.open .fbadge { background: #fff; color: var(--acc); }
+.fpanel { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 8; background: #1e222a; border: 1px solid #363c49; border-radius: 14px; padding: 12px; box-shadow: 0 16px 38px rgba(0, 0, 0, .72); }
+.fp-body { max-height: 48vh; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
+.fp-sec { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--mut); margin: 10px 0 6px; }
+.fp-sec:first-child { margin-top: 0; }
+.fp-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.fp-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.fp-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.ftog { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 10px; border-radius: 10px; font-size: 13px; background: var(--bg3); border: 1px solid transparent; color: var(--fg); white-space: nowrap; }
+.ftog.on { background: rgba(224, 96, 126, .22); border-color: var(--acc); color: #fff; font-weight: 600; }
+.ftog.bad-tog.on { background: rgba(168, 50, 74, .32); border-color: #d4556e; color: #fff; }
+.ftog .cnt { font-size: 11px; color: var(--mut); font-weight: 400; }
+.ftog.on .cnt { color: var(--acc2); }
+.fp-search { margin-bottom: 8px; padding: 7px 10px !important; font-size: 16px !important; border-radius: 9px !important; background: var(--bg) !important; }
+.sc-row { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
+.sc-box { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.sc-box span { font-size: 11.5px; color: var(--mut); }
+.sc-in { width: 100%; padding: 8px 10px !important; border-radius: 10px !important; border: 1px solid var(--bg3) !important; background: var(--bg) !important; color: #f5c04a !important; font-size: 16px !important; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.sc-range { width: 100%; accent-color: #f5c04a; margin: 4px 0 2px; }
+.fp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--bg3); }
+.fp-reset { background: none; color: var(--mut); font-size: 13px; padding: 6px 8px; }
+.fp-done { background: var(--acc); color: #fff; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 10px; margin-left: auto; }
+.hdr-reset { background: none; color: var(--acc2); font-size: 12.5px; padding: 4px 6px; }
 .crumbs { font-size: 13px; color: var(--mut); margin: 4px 2px 8px; line-height: 1.6; }
 .crumbs span { color: var(--acc2); cursor: pointer; }
 ul.list { list-style: none; margin: 0; padding: 0; }

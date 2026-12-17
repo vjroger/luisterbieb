@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="nl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -11,36 +11,36 @@
 <meta name="apple-mobile-web-app-title" content="Luisterbieb">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 <title>Luisterbieb</title>
 </head>
 <body>
 <header id="top">
-  <button id="backBtn" class="icon" hidden aria-label="Terug">‹</button>
-  <input id="q" type="search" placeholder="Zoek titel, verteller, tag…" autocomplete="off" autocorrect="off" spellcheck="false">
-  <button id="setBtn" class="icon" aria-label="Instellingen">⚙︎</button>
+  <button id="backBtn" class="icon" hidden aria-label="Back">‹</button>
+  <input id="q" type="search" placeholder="Search title, narrator, tag…" autocomplete="off" autocorrect="off" spellcheck="false">
+  <button id="setBtn" class="icon" aria-label="Settings">⚙︎</button>
 </header>
 
-<main id="view"><p class="msg">Laden…</p></main>
+<main id="view"><p class="msg">Loading…</p></main>
 
 <div id="mini" hidden>
   <div id="miniProg"><div></div></div>
   <div class="row">
     <div id="miniText"><b id="miniTitle"></b><small id="miniSub"></small></div>
-    <button id="miniPlay" class="icon big" aria-label="Afspelen">▶︎</button>
+    <button id="miniPlay" class="icon big" aria-label="Play">▶︎</button>
   </div>
 </div>
 
 <nav id="tabs">
-  <button data-tab="search" class="on">🔍<span>Zoeken</span></button>
-  <button data-tab="browse">📁<span>Bladeren</span></button>
-  <button data-tab="narr">🎙<span>Vertellers</span></button>
-  <button data-tab="fav">♥<span>Favorieten</span></button>
-  <button data-tab="recent">⏱<span>Verder</span></button>
+  <button data-tab="search" class="on">🔍<span>Search</span></button>
+  <button data-tab="browse">📁<span>Browse</span></button>
+  <button data-tab="narr">🎙<span>Narrators</span></button>
+  <button data-tab="fav">♥<span>Favorites</span></button>
+  <button data-tab="recent">⏱<span>Recent</span></button>
 </nav>
 
 <section id="player" class="sheet" hidden>
-  <button id="plClose" class="icon" aria-label="Sluiten">⌄</button>
+  <button id="plClose" class="icon" aria-label="Close">⌄</button>
   <div class="art">🎧</div>
   <img id="plCover" alt="" hidden>
   <h2 id="plTitle"></h2>
@@ -49,21 +49,21 @@
   <div id="plRate" class="ctrl"></div>
   <p id="plFolder" class="link small"></p>
   <p id="plTags" class="small"></p>
-  <details id="plDescW" hidden><summary>Over dit boek</summary><p id="plDesc"></p></details>
+  <details id="plDescW" hidden><summary>About this book</summary><p id="plDesc"></p></details>
   <input id="plSeek" type="range" min="0" max="1000" value="0" step="1">
   <div class="times"><span id="plCur">0:00</span><span id="plDur">0:00</span></div>
   <div class="ctrl">
-    <button id="plPrev" class="icon">⏮</button>
-    <button id="plBack" class="icon">↺30</button>
-    <button id="plPlay" class="icon huge">▶︎</button>
-    <button id="plFwd" class="icon">30↻</button>
-    <button id="plNext" class="icon">⏭</button>
+    <button id="plPrev" class="icon" aria-label="Previous">⏮</button>
+    <button id="plBack" class="icon" aria-label="Back 30 seconds">↺30</button>
+    <button id="plPlay" class="icon huge" aria-label="Play">▶︎</button>
+    <button id="plFwd" class="icon" aria-label="Forward 30 seconds">30↻</button>
+    <button id="plNext" class="icon" aria-label="Next">⏭</button>
   </div>
   <div class="ctrl small">
     <button id="plSpeed">1×</button>
-    <button id="plShuf">🔀 Shuffle uit</button>
-    <button id="plSleep">Slaaptimer uit</button>
-    <button id="plFav">♡</button>
+    <button id="plShuf">🔀 Shuffle off</button>
+    <button id="plSleep">Sleep timer off</button>
+    <button id="plFav" aria-label="Like">♡</button>
     <button id="plScript" hidden>Script</button>
     <button id="plDrive">Drive</button>
   </div>
@@ -71,53 +71,52 @@
 </section>
 
 <section id="reader" class="sheet" hidden>
-  <button id="rdClose" class="icon" aria-label="Sluiten">⌄</button>
+  <button id="rdClose" class="icon" aria-label="Close">⌄</button>
   <h2 id="rdTitle"></h2>
   <p id="rdChap" class="small"></p>
   <div id="rdText"></div>
   <div id="rdBar">
-    <button id="rdPrevC" class="icon" title="Vorig hoofdstuk">⏮</button>
-    <button id="rdBack" class="icon" title="Vorige alinea">↶</button>
-    <button id="rdPlay" class="big2">▶︎ Voorlezen</button>
-    <button id="rdFwd" class="icon" title="Volgende alinea">↷</button>
-    <button id="rdNextC" class="icon" title="Volgend hoofdstuk">⏭</button>
+    <button id="rdPrevC" class="icon" title="Previous chapter">⏮</button>
+    <button id="rdBack" class="icon" title="Previous paragraph">↶</button>
+    <button id="rdPlay" class="big2">▶︎ Read aloud</button>
+    <button id="rdFwd" class="icon" title="Next paragraph">↷</button>
+    <button id="rdNextC" class="icon" title="Next chapter">⏭</button>
   </div>
-  <div class="ctrl small2"><span id="rdScore" class="cscore-pill" hidden></span><button id="rdFav" class="pill" title="Like">♡</button><button id="rdBad" class="pill" title="Dislike">👎</button><button id="rdMode" class="pill" hidden></button><button id="rdRate" class="pill">1×</button><button id="rdVoice" class="pill">🗣 Stem</button><button id="rdDrive" class="pill">Drive</button></div>
+  <div class="ctrl small2"><span id="rdScore" class="cscore-pill" hidden></span><button id="rdFav" class="pill" title="Like">♡</button><button id="rdBad" class="pill" title="Dislike">👎</button><button id="rdMode" class="pill" hidden></button><button id="rdRate" class="pill">1×</button><button id="rdVoice" class="pill">🗣 Voice</button><button id="rdDrive" class="pill">Drive</button></div>
 </section>
 
 <section id="settings" class="sheet" hidden>
-  <button id="setClose" class="icon" aria-label="Sluiten">⌄</button>
-  <h2>Instellingen</h2>
+  <button id="setClose" class="icon" aria-label="Close">⌄</button>
+  <h2>Settings</h2>
   <p id="setStatus" class="small"></p>
-  <h3>Ingelogd blijven</h3>
-  <p class="small">Zonder client secret moet je ongeveer elk uur opnieuw verbinden. Plak hier eenmalig het client secret van je
-    Google-webclient; het blijft alleen op dit apparaat bewaard.</p>
-  <input id="setSecret" type="password" placeholder="Client secret (optioneel)" autocomplete="off">
+  <h3>Stay signed in</h3>
+  <p class="small">Without a client secret you need to reconnect roughly every hour. Paste your Google web client secret here once; it stays stored only on this device.</p>
+  <input id="setSecret" type="password" placeholder="Client secret (optional)" autocomplete="off">
   <div class="ctrl small">
-    <button id="setSaveSecret">Opslaan en opnieuw verbinden</button>
-    <button id="setDelSecret">Wissen</button>
+    <button id="setSaveSecret">Save &amp; reconnect</button>
+    <button id="setDelSecret">Clear</button>
   </div>
-  <h3>Gegevens</h3>
+  <h3>Data</h3>
   <div class="ctrl small">
-    <button id="setReindex">Index opnieuw laden</button>
-    <button id="setSync">Nu synchroniseren</button>
+    <button id="setReindex">Reload index</button>
+    <button id="setSync">Sync now</button>
   </div>
-  <h3>Afspelen</h3>
-  <label class="small"><input id="setAuto" type="checkbox" checked> Volgende bestand in de map automatisch afspelen</label>
-  <label class="small"><input id="setGroup" type="checkbox" checked> Hoofdstukken samenvoegen tot één boek in de lijsten</label>
-  <label class="small"><input id="setBad" type="checkbox"> Dislike / bagger (👎) toch tonen bij zoeken en vertellers</label>
+  <h3>Playback</h3>
+  <label class="small"><input id="setAuto" type="checkbox" checked> Auto-play next file in folder</label>
+  <label class="small"><input id="setGroup" type="checkbox" checked> Merge chapters into a single book in lists</label>
+  <label class="small"><input id="setBad" type="checkbox"> Show disliked items (👎) in search and narrators</label>
   <h3>Account</h3>
   <div class="ctrl small">
-    <button id="setLogin">Opnieuw verbinden</button>
-    <button id="setLogout">Uitloggen</button>
+    <button id="setLogin">Reconnect</button>
+    <button id="setLogout">Sign out</button>
   </div>
   <p id="setDiag" class="small mono"></p>
 </section>
 
 <div id="toast" hidden></div>
 <audio id="audio" preload="metadata" playsinline></audio>
-<script src="config.js?v=17"></script>
-<script src="app.js?v=17"></script>
-<script src="reader.js?v=17"></script>
+<script src="config.js?v=18"></script>
+<script src="app.js?v=18"></script>
+<script src="reader.js?v=18"></script>
 </body>
 </html>

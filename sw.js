@@ -1,5 +1,5 @@
 /* Luisterbieb service worker: app offline starten + audio van Google Drive streamen met het inlogtoken. */
-const VERSION = 'lb-16';
+const VERSION = 'lb-17';
 const SHELL = ['./', 'index.html', 'app.js', 'reader.js', 'style.css', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const MIME = { mp3: 'audio/mpeg', m4a: 'audio/mp4', m4b: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac',
   ogg: 'audio/ogg', opus: 'audio/ogg', webm: 'audio/webm', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime' };
@@ -66,14 +66,14 @@ async function stream(req, id, size, name) {
   const ext = (name.split('.').pop() || '').toLowerCase();
   for (let a = 0; a < 2; a++) {
     const t = await getToken(a > 0);
-    if (!t) return new Response('niet ingelogd', { status: 401 });
+    if (!t) return new Response('not signed in', { status: 401 });
     const h = { Authorization: 'Bearer ' + t };
     if (range) h.Range = range;
     let r;
     try {
       r = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?alt=media', { headers: h });
     } catch (err) {
-      return new Response('netwerkfout', { status: 504 });
+      return new Response('network error', { status: 504 });
     }
     if ((r.status === 401 || r.status === 403) && a === 0) continue;
     const H = new Headers({ 'content-type': MIME[ext] || 'application/octet-stream', 'accept-ranges': 'bytes', 'cache-control': 'no-store' });
@@ -91,7 +91,7 @@ async function stream(req, id, size, name) {
     if (cr) H.set('content-range', cr);
     return new Response(r.body, { status: r.status, statusText: r.statusText, headers: H });
   }
-  return new Response('geen toegang', { status: 401 });
+  return new Response('access denied', { status: 401 });
 }
 
 // cover-afbeelding van Drive, één keer ophalen en daarna uit de cache

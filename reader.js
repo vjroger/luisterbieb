@@ -13,7 +13,7 @@ const Reader = (() => {
     const dv = new DataView(buf), u8 = new Uint8Array(buf);
     let eocd = -1;
     for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-    if (eocd < 0) throw new Error('Geen geldig zip-bestand');
+    if (eocd < 0) throw new Error('Invalid zip file');
     const n = dv.getUint16(eocd + 10, true);
     let p = dv.getUint32(eocd + 16, true);
     const files = new Map();
@@ -72,7 +72,7 @@ const Reader = (() => {
       if (!html) continue;
       const c = htmlParas(html);
       if (c.paras.join('').length < 40) continue;   // omslag, lege pagina's
-      chapters.push({ title: c.title || 'Hoofdstuk ' + (chapters.length + 1), paras: c.paras });
+      chapters.push({ title: c.title || 'Chapter ' + (chapters.length + 1), paras: c.paras });
     }
     return chapters;
   }
@@ -93,7 +93,7 @@ const Reader = (() => {
   }
   function split(paras, size = 60) {  // lange teksten zonder hoofdstukken in stukken van 60 alinea's
     const ch = [];
-    for (let i = 0; i < paras.length; i += size) ch.push({ title: 'Deel ' + (ch.length + 1), paras: paras.slice(i, i + size) });
+    for (let i = 0; i < paras.length; i += size) ch.push({ title: 'Part ' + (ch.length + 1), paras: paras.slice(i, i + size) });
     return ch;
   }
   let pdfjs = null;
@@ -117,7 +117,7 @@ const Reader = (() => {
         lastY = y; lastH = h;
       }
       if (clean(cur)) paras.push(clean(cur));
-      if (paras.length) chapters.push({ title: 'Pagina ' + n, paras });
+      if (paras.length) chapters.push({ title: 'Page ' + n, paras });
     }
     pdfDoc = doc;
     // onleesbare tekst (lettertypen zonder tekenkoppeling of een scan): dan alleen de pagina's tonen
@@ -172,14 +172,14 @@ const Reader = (() => {
     };
     const tgt = box.querySelector(`.pg[data-n="${startPage || 1}"]`);
     if (tgt) tgt.scrollIntoView({ block: 'start' });
-    $('#rdChap').textContent = `${n} pagina's`;
+    $('#rdChap').textContent = `${n} ${n === 1 ? 'page' : 'pages'}`;
   }
   let lastSaved = 0;
   function savePage(k, n) {
     if (!book) return;
     const p = S.pos[book.it.id] || {};
     S.pos[book.it.id] = { ...p, page: k, t: k - 1, d: n, at: Date.now(), book: 1, done: k >= n };
-    $('#rdChap').textContent = `Pagina ${k} van ${n}`;
+    $('#rdChap').textContent = `Page ${k} of ${n}`;
     touch();
   }
 
@@ -200,8 +200,8 @@ const Reader = (() => {
     const nrec = dv.getUint16(76), off = i => dv.getUint32(78 + i * 8);
     const r0 = off(0);
     const comp = dv.getUint16(r0), count = dv.getUint16(r0 + 8), enc = dv.getUint16(r0 + 12);
-    if (enc !== 0) throw new Error('Dit Kindle-boek heeft kopieerbeveiliging (DRM); openen lukt niet.');
-    if (comp === 17480) throw new Error('Dit Kindle-boek gebruikt een compressie die ik niet ken.');
+    if (enc !== 0) throw new Error('This Kindle book is DRM-protected and cannot be opened.');
+    if (comp === 17480) throw new Error('This Kindle book uses an unsupported compression format.');
     const isMobi = dec8(u8.subarray(r0 + 16, r0 + 20)) === 'MOBI';
     const hlen = isMobi ? dv.getUint32(r0 + 20) : 0;
     const codepage = isMobi ? dv.getUint32(r0 + 28) : 1252;
@@ -219,7 +219,7 @@ const Reader = (() => {
     for (const piece of html.split(/<mbp:pagebreak\s*\/?>/i)) {
       const c = htmlParas(piece, 'text/html');
       if (c.paras.join('').length < 40) continue;
-      chapters.push({ title: c.title || 'Hoofdstuk ' + (chapters.length + 1), paras: c.paras });
+      chapters.push({ title: c.title || 'Chapter ' + (chapters.length + 1), paras: c.paras });
     }
     return chapters.length > 1 ? chapters : split(chapters.flatMap(c => c.paras));
   }
@@ -243,7 +243,7 @@ const Reader = (() => {
     const key = new Request('./__book/' + it.id);
     let r = await cache.match(key);
     if (!r) {
-      toast('Boek ophalen…', 6000);
+      toast('Downloading book…', 6000);
       const d = await api(`drive/v3/files/${encodeURIComponent(it.id)}?alt=media`);
       const buf = await d.arrayBuffer();
       await cache.put(key, new Response(buf));
@@ -270,7 +270,7 @@ const Reader = (() => {
     $('#rdText').classList.toggle('pages', m === 'pages');
     if (m !== 'pages') $('#rdText').onscroll = null;
     $('#rdMode').hidden = !(pdfDoc && book && book.chapters.length);
-    $('#rdMode').textContent = m === 'pages' ? '📝 Tekst & voorlezen' : '📄 Pagina\'s';
+    $('#rdMode').textContent = m === 'pages' ? '📝 Text & read aloud' : '📄 Pages';
   }
   let mode = 'text';
   let curItem = null;
@@ -282,7 +282,7 @@ const Reader = (() => {
     const el = $('#rdScore');
     if (el) {
       const parts = [];
-      if (sc > 0) parts.push('★ ' + sc.toFixed(2).replace('.', ',') + (cnt ? ` (${cnt >= 1000 ? (cnt / 1000).toFixed(1).replace('.0', '').replace('.', ',') + 'k' : cnt})` : ''));
+      if (sc > 0) parts.push('★ ' + sc.toFixed(2) + (cnt ? ` (${cnt >= 1000 ? (cnt / 1000).toFixed(1).replace('.0', '') + 'k' : cnt})` : ''));
       if (nf > 0) parts.push(`🌶 ${nf}/5` + (typeof NSFW_LBL !== 'undefined' && NSFW_LBL[nf] ? ' ' + NSFW_LBL[nf] : ''));
       if (parts.length) { el.hidden = false; el.textContent = parts.join(' · '); } else el.hidden = true;
     }
@@ -301,7 +301,7 @@ const Reader = (() => {
     $('#rdChap').textContent = '';
     syncReaderVote();
     if (it.kind === 'v') {
-      if (!VIDEO_OK.has(it.ext)) { R().hidden = true; toast(`.${it.ext}-video's kan de iPhone niet afspelen; ik open hem in Drive.`, 4000); window.open(`https://drive.google.com/file/d/${encodeURIComponent(it.id)}/view`, '_blank'); return; }
+      if (!VIDEO_OK.has(it.ext)) { R().hidden = true; toast(`iPhone cannot play .${it.ext} videos directly; opening in Drive.`, 4000); window.open(`https://drive.google.com/file/d/${encodeURIComponent(it.id)}/view`, '_blank'); return; }
       book = { it, chapters: [] }; setMode('video');
       $('#rdText').innerHTML = `<video controls playsinline preload="metadata" src="${streamUrl(it)}"></video>`;
       const v = $('#rdText video'), p = S.pos[it.id] || {};
@@ -310,24 +310,24 @@ const Reader = (() => {
       return;
     }
     if (!SUPPORTED.has(it.ext)) {
-      R().hidden = true; toast(`.${it.ext} kan ik niet openen; ik open hem in Drive.`, 4000);
+      R().hidden = true; toast(`Cannot open .${it.ext} here; opening in Drive.`, 4000);
       window.open(`https://drive.google.com/file/d/${encodeURIComponent(it.id)}/view`, '_blank'); return;
     }
     setMode('text');
-    $('#rdText').innerHTML = '<p class="small">Bezig met laden…</p>';
+    $('#rdText').innerHTML = '<p class="small">Loading…</p>';
     try {
       const chapters = await load(it);
       book = { it, chapters };
       const p = S.pos[it.id] || {};
-      if (!chapters.length && pdfDoc) { setMode('pages'); await renderPages(p.page || 1); toast('Deze pdf heeft geen leesbare tekst, dus voorlezen kan niet. Je ziet de pagina\'s.', 5000); return; }
-      if (!chapters.length) throw new Error('Geen tekst gevonden in dit boek.');
+      if (!chapters.length && pdfDoc) { setMode('pages'); await renderPages(p.page || 1); toast('This PDF has no extractable text for read-aloud. Showing pages instead.', 5000); return; }
+      if (!chapters.length) throw new Error('No readable text found in this book.');
       if (pdfDoc && LS.get('lb_pdfmode', 'pages') === 'pages') { setMode('pages'); await renderPages(p.page || 1); return; }
       ci = Math.min(p.ch || 0, chapters.length - 1); pi = p.para || 0;
       S.pos[it.id] = { ...p, t: p.t || 0, d: chapters.length, ch: ci, para: pi, at: Date.now(), book: 1 }; touch();
       setMode('text');
       renderChapter(true);
     } catch (e) {
-      $('#rdText').innerHTML = `<p>Kon dit boek niet openen: ${esc(e.message || String(e))}</p><p><a href="https://drive.google.com/file/d/${encodeURIComponent(it.id)}/view" target="_blank">Openen in Drive</a></p>`;
+      $('#rdText').innerHTML = `<p>Could not open this book: ${esc(e.message || String(e))}</p><p><a href="https://drive.google.com/file/d/${encodeURIComponent(it.id)}/view" target="_blank">Open in Drive</a></p>`;
     }
   }
   function renderChapter(scroll) {
@@ -335,7 +335,7 @@ const Reader = (() => {
     $('#rdChap').textContent = `${c.title} (${ci + 1}/${book.chapters.length})`;
     $('#rdText').innerHTML = c.paras.map((t, i) => `<p data-pi="${i}" class="${i === pi ? 'now' : ''}">${esc(t)}</p>`).join('');
     if (scroll) { const el = $('#rdText').querySelector('p.now'); if (el) el.scrollIntoView({ block: 'center' }); else $('#rdText').scrollTop = 0; }
-    $('#rdPlay').textContent = speaking ? '❚❚ Pauze' : '▶︎ Voorlezen';
+    $('#rdPlay').textContent = speaking ? '❚❚ Pause' : '▶︎ Read aloud';
     $('#rdRate').textContent = rate + '×';
   }
   function mark() {
@@ -375,7 +375,7 @@ const Reader = (() => {
     if (!speaking || !book) return;
     const c = book.chapters[ci];
     if (pi >= c.paras.length) {
-      if (ci + 1 >= book.chapters.length) { speaking = false; renderChapter(); toast('Einde van het boek'); return; }
+      if (ci + 1 >= book.chapters.length) { speaking = false; renderChapter(); toast('End of book'); return; }
       ci++; pi = 0; renderChapter(true);
     }
     mark();
@@ -389,7 +389,7 @@ const Reader = (() => {
     const v = voice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = lang() === 'nl' ? 'nl-NL' : 'en-US';
     u.rate = rate;
     u.onend = () => { if (utt === u) speakChunk(); };
-    u.onerror = e => { if (utt === u && e.error !== 'interrupted' && e.error !== 'canceled') { speaking = false; renderChapter(); toast('Voorlezen gestopt: ' + e.error); } };
+    u.onerror = e => { if (utt === u && e.error !== 'interrupted' && e.error !== 'canceled') { speaking = false; renderChapter(); toast('Read-aloud stopped: ' + e.error); } };
     utt = u;
     synth.speak(u);
   }
@@ -418,9 +418,9 @@ const Reader = (() => {
   $('#rdVoice').onclick = () => {
     const l = book ? lang() : 'en';
     const vs = synth.getVoices().filter(v => v.lang.startsWith(l));
-    if (!vs.length) { toast('Geen stemmen voor deze taal. Op iPhone: Instellingen › Toegankelijkheid › Gesproken materiaal › Stemmen.', 6000); return; }
+    if (!vs.length) { toast('No voices found for this language. On iPhone: Settings › Accessibility › Spoken Content › Voices.', 6000); return; }
     const cur = voice(); const nx = vs[(vs.indexOf(cur) + 1) % vs.length];
-    voiceName = nx.name; LS.set('lb_voice', voiceName); toast('Stem: ' + nx.name);
+    voiceName = nx.name; LS.set('lb_voice', voiceName); toast('Voice: ' + nx.name);
     if (speaking) play();
   };
   $('#rdText').addEventListener('click', e => {  // tik op een alinea: vanaf daar voorlezen
@@ -434,12 +434,12 @@ const Reader = (() => {
       LS.set('lb_pdfmode', 'text'); if (pageObs) pageObs.disconnect();
       const p = S.pos[book.it.id] || {};
       // naar de tekst van ongeveer dezelfde pagina
-      const want = 'Pagina ' + (p.page || 1);
+      const want = 'Page ' + (p.page || 1);
       ci = Math.max(0, book.chapters.findIndex(c => c.title === want)); pi = 0;
       setMode('text'); renderChapter(true); mark();
     } else {
       LS.set('lb_pdfmode', 'pages');
-      const m = /Pagina (\d+)/.exec(book.chapters[ci].title);
+      const m = /Page (\d+)/.exec(book.chapters[ci].title);
       setMode('pages'); await renderPages(m ? +m[1] : 1);
     }
   };
@@ -451,7 +451,7 @@ const Reader = (() => {
     setRate(curItem.id, -1);
     syncReaderVote();
     if (rateOf(curItem.id) === -1) {
-      toast('Dislike: verborgen bij zoeken en shuffle.', 6000, ['Ongedaan maken', () => { S.rate[curItem.id] = { v: before, at: Date.now() }; touch(); syncReaderVote(); toast('Hersteld'); }]);
+      toast('Disliked: hidden from search and shuffle.', 6000, ['Undo', () => { S.rate[curItem.id] = { v: before, at: Date.now() }; touch(); syncReaderVote(); toast('Restored'); }]);
     }
   };
   if (synth) synth.onvoiceschanged = () => {};
