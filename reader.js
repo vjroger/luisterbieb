@@ -283,12 +283,14 @@ const Reader = (() => {
     if (el) {
       const parts = [];
       if (sc > 0) parts.push('★ ' + sc.toFixed(2) + (cnt ? ` (${cnt >= 1000 ? (cnt / 1000).toFixed(1).replace('.0', '') + 'k' : cnt})` : ''));
-      if (nf > 0) parts.push(`🌶 ${nf}/5` + (typeof NSFW_LBL !== 'undefined' && NSFW_LBL[nf] ? ' ' + NSFW_LBL[nf] : ''));
+      if (nf > 0) parts.push(`🌶 ${nf}/5`);
       if (parts.length) { el.hidden = false; el.textContent = parts.join(' · '); } else el.hidden = true;
     }
+    const dOn = typeof isDoneKey === 'function' && isDoneKey(curItem.id);
     const fOn = typeof isFav === 'function' && isFav(curItem.id);
     const bOn = typeof rateOf === 'function' && rateOf(curItem.id) === -1;
-    const fb = $('#rdFav'), bb = $('#rdBad');
+    const db = $('#rdDone'), fb = $('#rdFav'), bb = $('#rdBad');
+    if (db) db.classList.toggle('done-on', dOn);
     if (fb) { fb.textContent = fOn ? '♥' : '♡'; fb.classList.toggle('on', fOn); }
     if (bb) { bb.classList.toggle('bad-on', bOn); }
   }
@@ -444,6 +446,12 @@ const Reader = (() => {
     }
   };
   $('#rdDrive').onclick = () => { if (book) window.open(`https://drive.google.com/file/d/${encodeURIComponent(book.it.id)}/view`, '_blank'); };
+  if ($('#rdDone')) $('#rdDone').onclick = () => {
+    if (!curItem || typeof toggleDone !== 'function') return;
+    const nv = toggleDone(curItem.id);
+    syncReaderVote();
+    toast(nv ? 'Marked as done' : 'Marked as unread');
+  };
   if ($('#rdFav')) $('#rdFav').onclick = () => { if (!curItem || typeof toggleFav !== 'function') return; toggleFav(curItem.id); syncReaderVote(); };
   if ($('#rdBad')) $('#rdBad').onclick = () => {
     if (!curItem || typeof setRate !== 'function') return;
@@ -451,7 +459,7 @@ const Reader = (() => {
     setRate(curItem.id, -1);
     syncReaderVote();
     if (rateOf(curItem.id) === -1) {
-      toast('Disliked: hidden from search and shuffle.', 6000, ['Undo', () => { S.rate[curItem.id] = { v: before, at: Date.now() }; touch(); syncReaderVote(); toast('Restored'); }]);
+      toast('Marked bad: hidden from search and shuffle.', 6000, ['Undo', () => { S.rate[curItem.id] = { v: before, at: Date.now() }; touch(); syncReaderVote(); toast('Restored'); }]);
     }
   };
   if (synth) synth.onvoiceschanged = () => {};

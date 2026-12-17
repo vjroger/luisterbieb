@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Luisterbieb">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 <title>Luisterbieb</title>
 </head>
 <body>
@@ -82,7 +82,7 @@
     <button id="rdFwd" class="icon" title="Next paragraph">↷</button>
     <button id="rdNextC" class="icon" title="Next chapter">⏭</button>
   </div>
-  <div class="ctrl small2"><span id="rdScore" class="cscore-pill" hidden></span><button id="rdFav" class="pill" title="Like">♡</button><button id="rdBad" class="pill" title="Dislike">👎</button><button id="rdMode" class="pill" hidden></button><button id="rdRate" class="pill">1×</button><button id="rdVoice" class="pill">🗣 Voice</button><button id="rdDrive" class="pill">Drive</button></div>
+  <div class="ctrl small2"><span id="rdScore" class="cscore-pill" hidden></span><button id="rdDone" class="pill" title="Done">✓</button><button id="rdFav" class="pill" title="Like">♡</button><button id="rdBad" class="pill" title="Bad">👎</button><button id="rdMode" class="pill" hidden></button><button id="rdRate" class="pill">1×</button><button id="rdVoice" class="pill">🗣 Voice</button><button id="rdDrive" class="pill">Drive</button></div>
 </section>
 
 <section id="settings" class="sheet" hidden>
@@ -105,7 +105,8 @@
   <label class="small"><input id="setAuto" type="checkbox" checked> Auto-play next file in folder</label>
   <label class="small"><input id="setGroup" type="checkbox" checked> Merge chapters into a single book in lists</label>
   <label class="small"><input id="setIconTags" type="checkbox" checked> Show subjects as icons only on story rows</label>
-  <label class="small"><input id="setBad" type="checkbox"> Show disliked items (👎) in search and narrators</label>
+  <label class="small"><input id="setHideDone" type="checkbox"> Hide finished items (✓) on startup in search</label>
+  <label class="small"><input id="setBad" type="checkbox"> Show bad items (👎) in search and narrators</label>
   <h3>Account</h3>
   <div class="ctrl small">
     <button id="setLogin">Reconnect</button>
@@ -116,8 +117,8 @@
 
 <div id="toast" hidden></div>
 <audio id="audio" preload="metadata" playsinline></audio>
-<script src="config.js?v=19"></script>
-<script src="app.js?v=19"></script>
-<script src="reader.js?v=19"></script>
+<script src="config.js?v=20"></script>
+<script src="app.js?v=20"></script>
+<script src="reader.js?v=20"></script>
 </body>
 </html>

@@ -463,9 +463,10 @@ function groupProg(g) {
 function groupRow(g) {
   const k = 'G:' + g.key;
   const heard = g.items.filter(x => (S.pos[x.id] || {}).done).length;
+  const allDone = g.items.length > 0 && heard === g.items.length;
   const gp = groupProg(g);
   const open = openGroups.has(g.key);
-  const sub = [catBadge(g.cscore), nsfwBadge(g.nsfw), rateBadge(k), '☰ ' + g.items.length, g.dur ? '⏱ ' + fmtDur(g.dur) : fmtMB(g.size), heard ? `✓ ${heard}/${g.items.length}` : ''];
+  const sub = [catBadge(g.cscore), nsfwBadge(g.nsfw), allDone ? '✓ Done' : (heard ? `✓ ${heard}/${g.items.length}` : ''), rateBadge(k), '☰ ' + g.items.length, g.dur ? '⏱ ' + fmtDur(g.dur) : fmtMB(g.size)];
   const narr = g.narr && tab !== 'narr' ? `<span class="who" data-narr="${esc(g.narr)}">🎙 ${esc(g.narr)}</span>` : '';
   const cur = player.item && player.item.g === g;
   const gTags = [];
@@ -478,7 +479,7 @@ function groupRow(g) {
     `<div class="meta">${metaLine(g.author, g.narr, narr, sub, gTags)}` +
     (gp > 0 && gp < 1 ? `<div class="prog"><div style="width:${(gp * 100).toFixed(1)}%"></div></div>` : '') + `</div></li>`;
   if (open) h += `<li data-part="1" class="subctl"><button class="shuf" data-shufgrp="${esc(g.key)}">🔀 Shuffle chapters</button>` +
-    `<span class="rate-sm">${voteHTML(k, g.cscore, g.ccount, '', g.nsfw)}</span></li>` + g.items.map(it => itemRow(it).replace('<li ', '<li data-part="1" ')).join('');
+    `<span class="pbtns">${personalBtnsHTML(k)}</span></li>` + g.items.map(it => itemRow(it).replace('<li ', '<li data-part="1" ')).join('');
   return h;
 }
 /* lijst met items, waarbij delen van één boek samen één regel worden */
@@ -496,7 +497,7 @@ let itemById = new Map();
 const tagDisp = new Map();
 const tagName = k => tagDisp.get(k) || k;
 
-/* ---------------- opgeslagen toestand (likes, dislikes, posities) ---------------- */
+/* ---------------- opgeslagen toestand (likes, bad, posities) ---------------- */
 let S = LS.get('lb_s', { fav: {}, pos: {}, last: {}, rate: {} });
 if (!S.rate) S.rate = {};
 const STATE_KEYS = ['fav', 'pos', 'last', 'rate'];
@@ -512,7 +513,7 @@ function nsfwPillHTML(lvl) {
   if (!(lvl >= 1)) return '';
   const r = Math.min(5, Math.max(1, Math.round(lvl)));
   const disp = Number.isInteger(lvl) ? `${r}/5` : lvl.toFixed(1);
-  return `<span class="nsfw-pill nf${r}" title="NSFW rating ${disp} (${NSFW_LBL[r]})">🌶 ${disp} · ${NSFW_LBL[r]}</span>`;
+  return `<span class="nsfw-pill nf${r}" title="NSFW rating ${disp} (${NSFW_LBL[r]})">🌶 ${disp}</span>`;
 }
 function catStarsHTML(sc, cnt, suffix = '') {
   if (!(sc > 0)) return '';
@@ -520,7 +521,39 @@ function catStarsHTML(sc, cnt, suffix = '') {
   const cTxt = cnt > 0 ? `(${esc(fmtCnt(cnt))}${suffix})` : (suffix ? `(${suffix.trim()})` : '');
   return `<span class="catrate" title="Catalog score ${fmtSc(sc)} out of 5"><span class="cstars" aria-hidden="true">★★★★★<span style="width:${pct}%">★★★★★</span></span><span class="catnum">${fmtSc(sc)}</span>${cTxt ? `<span class="catcnt">${cTxt}</span>` : ''}</span>`;
 }
-/* persoonlijke voorkeur: ♥ like (S.fav[key].on) en 👎 dislike/bagger (S.rate[key].v === -1) */
+/* persoonlijke voorkeur: ✓ done (S.pos[id].done), ♥ like (S.fav[key].on) en 👎 bad (S.rate[key].v === -1) */
+function isDoneGroup(g) { return !!(g && g.items.length && g.items.every(x => S.pos[x.id] && S.pos[x.id].done)); }
+function isDoneItem(it) { return !!(it && S.pos[it.id] && S.pos[it.id].done); }
+function isFinished(it) { return (it.g && grouping()) ? isDoneGroup(it.g) : isDoneItem(it); }
+function isDoneKey(key) {
+  if (key.startsWith('G:')) return isDoneGroup(groups.get(key.slice(2)));
+  if (key.startsWith('N:')) return false;
+  return !!(S.pos[key] && S.pos[key].done);
+}
+function toggleDone(key) {
+  const now = Date.now(), nv = !isDoneKey(key);
+  const setOne = (id, durHint) => {
+    const p = S.pos[id] || {};
+    if (nv) {
+      const prevT = !p.done && p.t > 0 ? p.t : (p.prevT || 0);
+      const d = p.d || durHint || 1;
+      S.pos[id] = { ...p, prevT, t: d, d, done: true, hidden: false, at: now };
+    } else {
+      const rt = p.prevT || 0;
+      const hasProg = rt > 0 || (p.page && p.page > 1) || p.ch > 0 || p.para > 0;
+      S.pos[id] = { ...p, prevT: 0, t: rt, done: false, hidden: !hasProg, at: now };
+    }
+  };
+  if (key.startsWith('G:')) {
+    const g = groups.get(key.slice(2));
+    if (g) for (const x of g.items) setOne(x.id, x.dur);
+  } else if (!key.startsWith('N:')) {
+    const it = itemById.get(key);
+    setOne(key, it && it.dur);
+  }
+  touch();
+  return nv;
+}
 function rateOf(key) { return (S.rate[key] && S.rate[key].v === -1) ? -1 : 0; }
 function setRate(key, v) {
   const nv = v === -1 && rateOf(key) !== -1 ? -1 : 0;
@@ -538,13 +571,15 @@ function personalScore(it) {
 }
 function hideBagger() { return !LS.get('lb_showbad', false); }
 function listened(it) { const p = S.pos[it.id]; return !!p && (p.done || p.t > 60); }
+function personalBtnsHTML(key) {
+  const liked = isFav(key), bad = rateOf(key) === -1, canDone = !key.startsWith('N:'), done = canDone && isDoneKey(key);
+  return (canDone ? `<button class="donebtn ${done ? 'on' : ''}" data-done="${esc(key)}" type="button">✓ Done</button>` : '') +
+    `<button class="likebtn ${liked ? 'on' : ''}" data-fav="${esc(key)}" type="button">${liked ? '♥' : '♡'} Like</button>` +
+    `<button class="thumb ${bad ? 'on' : ''}" data-rate="${esc(key)}|-1" type="button">👎 Bad</button>`;
+}
 function voteHTML(key, sc = 0, cnt = 0, suffix = '', nsfwLvl = 0) {
-  const liked = isFav(key), bad = rateOf(key) === -1;
   const infoRow = (sc > 0 || nsfwLvl >= 1) ? `<span class="pbtns">${catStarsHTML(sc, cnt, suffix)}${nsfwPillHTML(nsfwLvl)}</span>` : '';
-  return `<span class="ratewrap">${infoRow}<span class="pbtns">` +
-    `<button class="likebtn ${liked ? 'on' : ''}" data-fav="${esc(key)}">${liked ? '♥ Liked' : '♡ Like'}</button>` +
-    `<button class="thumb ${bad ? 'on' : ''}" data-rate="${esc(key)}|-1">${bad ? '👎 Disliked' : '👎 Dislike'}</button>` +
-    `</span></span>`;
+  return `<span class="ratewrap">${infoRow}<span class="pbtns">${personalBtnsHTML(key)}</span></span>`;
 }
 function rateBadge(key) { return rateOf(key) === -1 ? '👎' : ''; }
 let dirty = false, syncT = null, stateFileId = LS.get('lb_sfid');
@@ -707,7 +742,7 @@ function makeItemFilt(sortKey, defSort, defSearch = false) {
     durs: new Set(),
     minScore: 0,
     maxScore: 5,
-    likes: new Set(),
+    likes: new Set(defSearch && LS.get('lb_hidedone', false) ? ['notdone'] : []),
     nsfw: new Set(),
     sort: normSort(LS.get(sortKey, defSort), defSort),
     defSearch
@@ -804,12 +839,12 @@ function icon(ic, cover, badge = '') {
   return `<span class="ic hc">${ic}<img loading="lazy" decoding="async" alt="" src="${coverURL(cover)}" onerror="this.remove()">${b}</span>`;
 }
 function itemRow(it) {
-  const pr = progOf(it);
-  const ic = it.kind === 'a' ? (pr === 1 ? '✓' : '🎧') : it.kind === 'b' ? '📖' : '🎬';
+  const pr = progOf(it), done = isDoneItem(it);
+  const ic = done ? '✓' : (it.kind === 'a' ? '🎧' : it.kind === 'b' ? '📖' : '🎬');
   const inGrp = !!(it.g && grouping());
   const showSc = !inGrp ? catBadge(catScoreOf(it)) : '';
   const showNf = !inGrp ? nsfwBadge(nsfwOf(it)) : '';
-  const sub = [showSc, showNf, rateBadge(it.id), it.dur ? '⏱ ' + fmtDur(it.dur) : fmtMB(it.size)];
+  const sub = [showSc, showNf, done && !inGrp ? '✓ Done' : '', rateBadge(it.id), it.dur ? '⏱ ' + fmtDur(it.dur) : fmtMB(it.size)];
   const nk = 'N:' + it.narr;
   const narr = it.narr && tab !== 'narr' ? `<span class="who" data-narr="${esc(it.narr)}">🎙 ${esc(it.narr)}${isFav(nk) ? ' ♥' : ''}${rateOf(nk) === -1 ? ' 👎' : ''}</span>` : '';
   const cov = inGrp ? '' : it.cover;
@@ -826,6 +861,7 @@ function metaLine(author, narrName, narrHTML, facts = [], tags = []) {
   const p = facts.filter(Boolean).map(x => {
     const sx = String(x);
     if (sx.startsWith('★')) return `<span class="pc sc">${esc(sx)}</span>`;
+    if (sx.startsWith('✓')) return `<span class="pc dn">${esc(sx)}</span>`;
     if (sx.startsWith('🌶')) {
       const lv = Math.min(5, Math.max(1, parseInt(sx.replace(/\D+/g, ''), 10) || 3));
       return `<span class="pc nf nf${lv}" title="NSFW ${lv}/5: ${NSFW_LBL[lv]}">${esc(sx)}</span>`;
@@ -913,7 +949,7 @@ function shuffle(list, mode) {
   mode = mode || LS.get('lb_shufmode', 'book');
   if (mode === 'off' || mode === 'inbook') mode = 'book';
   const { q, n } = shuffleQueue(list, mode);
-  if (!q.length) { toast('Everything here has already been played (or is disliked).', 3500); return; }
+  if (!q.length) { toast('Everything here has already been played (or marked bad).', 3500); return; }
   player.shuffle = mode; player.pool = list;
   play(q[0], q, true);
   toast(`${mode === 'story' ? 'Single tracks' : 'By book'}: ${n.toLocaleString('en-US')} unplayed`);
@@ -970,6 +1006,7 @@ function filterItems(baseArr, F, q, mode = 'search') {
   const toks = q ? fold(q).split(/\s+/).filter(Boolean) : [];
   const tagKeys = [...F.tags];
   const wantLike = F.likes.has('like'), wantDislike = F.likes.has('dislike');
+  const wantHideDone = F.likes.has('notdone'), wantOnlyDone = F.likes.has('done');
   const hideBad = !inRec && hideBagger() && !wantDislike;
   const activeKinds = F.kinds.size > 0 && F.kinds.size < 3 ? F.kinds : null;
   const activeTopics = F.topics.size > 0 && (!topics.length || F.topics.size < topics.length) ? F.topics : null;
@@ -980,6 +1017,8 @@ function filterItems(baseArr, F, q, mode = 'search') {
     if (activeKinds && !activeKinds.has(it.kind)) continue;
     const bad = inNarr ? (rateOf(it.id) === -1 || !!(it.g && rateOf('G:' + it.g.key) === -1)) : isBagger(it);
     if (hideBad && bad) continue;
+    if (wantHideDone && isFinished(it)) continue;
+    if (wantOnlyDone && !isFinished(it)) continue;
     if (wantLike || wantDislike) {
       const liked = inNarr ? (isFav(it.id) || !!(it.g && isFav('G:' + it.g.key))) : isLikedItem(it);
       if (wantLike && wantDislike) { if (!liked && !bad) continue; }
@@ -1104,8 +1143,10 @@ function filterBarHTML(F, res) {
         `<div id="scHint" class="small">${esc(hint)}</div>`;
     } else if (openDrop === 'rating') {
       body = `<div class="fp-sec">Personal (toggles)</div><div class="fp-grid2">` +
+        `<button class="ftog ${F.likes.has('notdone') ? 'on' : ''}" data-flike="notdone" type="button">✓ Hide done</button>` +
+        `<button class="ftog done-tog ${F.likes.has('done') ? 'on' : ''}" data-flike="done" type="button">✓ Done only</button>` +
         `<button class="ftog ${F.likes.has('like') ? 'on' : ''}" data-flike="like" type="button">♥ Liked</button>` +
-        `<button class="ftog bad-tog ${F.likes.has('dislike') ? 'on' : ''}" data-flike="dislike" type="button">👎 Disliked</button>` +
+        `<button class="ftog bad-tog ${F.likes.has('dislike') ? 'on' : ''}" data-flike="dislike" type="button">👎 Bad</button>` +
         `</div><div class="fp-sec">NSFW intensity (toggles)</div><div class="fp-grid2">` +
         NSFW_FILTS.map(([v, l]) => `<button class="ftog ${F.nsfw.has(v) ? 'on' : ''}" data-fnsfw="${v}" type="button">${l}</button>`).join('') +
         `</div>`;
@@ -1272,7 +1313,7 @@ function renderNarr() {
     } else if (openDrop === 'nrating') {
       body = `<div class="fp-sec">Personal (toggles)</div><div class="fp-grid2">` +
         `<button class="ftog ${nf.likes.has('like') ? 'on' : ''}" data-nflike="like" type="button">♥ Liked</button>` +
-        `<button class="ftog bad-tog ${nf.likes.has('dislike') ? 'on' : ''}" data-nflike="dislike" type="button">👎 Disliked</button>` +
+        `<button class="ftog bad-tog ${nf.likes.has('dislike') ? 'on' : ''}" data-nflike="dislike" type="button">👎 Bad</button>` +
         `</div><div class="fp-sec">Average NSFW intensity (toggles)</div><div class="fp-grid2">` +
         NSFW_FILTS.map(([v, l]) => `<button class="ftog ${nf.nsfw.has(v) ? 'on' : ''}" data-nfnsfw="${v}" type="button">${l}</button>`).join('') + `</div>`;
     }
@@ -1345,7 +1386,7 @@ function renderFav() {
   if (bad.length) {
     const lbl = k => k.startsWith('N:') ? '🎙 ' + k.slice(2) : k.startsWith('G:') ? '📚 ' + ((groups.get(k.slice(2)) || {}).title || '?') :
       '🎧 ' + ((itemById.get(k) || {}).title || '?');
-    h += `<div class="hdr"><h3>👎 Disliked <span class="small">${bad.length}</span></h3><button class="shuf" data-togglebad="1">${showBadList ? 'Hide' : 'Show'}</button></div>`;
+    h += `<div class="hdr"><h3>👎 Bad <span class="small">${bad.length}</span></h3><button class="shuf" data-togglebad="1">${showBadList ? 'Hide' : 'Show'}</button></div>`;
     if (showBadList) h += `<ul class="list">${bad.map(k => `<li class="bad-li"><div class="tx"><b>${esc(lbl(k))}</b></div><button class="shuf" data-unbad="${esc(k)}">Restore</button></li>`).join('')}</ul>`;
   }
   view.innerHTML = h; lastList = is;
@@ -1430,7 +1471,7 @@ document.addEventListener('click', e => {
     const panel = $('.fpanel'); if (panel) panel.remove();
     document.querySelectorAll('.fbtn.open').forEach(b => { b.classList.remove('open'); const c = b.querySelector('.chev'); if (c) c.textContent = '▾'; });
   }
-  const t = e.target.closest('[data-fdrop],[data-fclose],[data-freset],[data-fresetall],[data-fkind],[data-ftopic],[data-ftag],[data-ftagmode],[data-fdur],[data-flike],[data-fnsfw],[data-nflike],[data-nfnsfw],[data-nfreset],[data-nfresetall],[data-togglebad],[data-unbad],[data-shufgrp],[data-grp],[data-playgrp],[data-unrecentg],[data-nmin],[data-unrecent],[data-clearrecent],[data-rate],[data-shuffle],[data-fav],[data-it],[data-folder],[data-narr],[data-more],[data-playfolder]');
+  const t = e.target.closest('[data-fdrop],[data-fclose],[data-freset],[data-fresetall],[data-fkind],[data-ftopic],[data-ftag],[data-ftagmode],[data-fdur],[data-flike],[data-fnsfw],[data-nflike],[data-nfnsfw],[data-nfreset],[data-nfresetall],[data-togglebad],[data-unbad],[data-shufgrp],[data-grp],[data-playgrp],[data-unrecentg],[data-nmin],[data-unrecent],[data-clearrecent],[data-done],[data-rate],[data-shuffle],[data-fav],[data-it],[data-folder],[data-narr],[data-more],[data-playfolder]');
   if (!t) return;
   if (t.dataset.fdrop !== undefined) {
     const k = t.dataset.fdrop;
@@ -1466,7 +1507,12 @@ document.addEventListener('click', e => {
   }
   if (t.dataset.flike !== undefined) {
     const F = activeItemFilt(), k = t.dataset.flike;
-    F.likes.has(k) ? F.likes.delete(k) : F.likes.add(k);
+    if (F.likes.has(k)) F.likes.delete(k);
+    else {
+      F.likes.add(k);
+      if (k === 'notdone') F.likes.delete('done');
+      if (k === 'done') F.likes.delete('notdone');
+    }
     limit = 150; const y = scrollY; render(); scrollTo(0, y); return;
   }
   if (t.dataset.fnsfw !== undefined) {
@@ -1530,6 +1576,14 @@ document.addEventListener('click', e => {
     for (const p of Object.values(S.pos)) if (!p.hidden && !!p.done === done) { p.hidden = true; p.at = now; }
     touch(); render(); return;
   }
+  if (t.dataset.done !== undefined) {
+    e.stopPropagation();
+    const nv = toggleDone(t.dataset.done);
+    if (!$('#player').hidden) renderPlayer();
+    else { const y = scrollY; render(); scrollTo(0, y); }
+    toast(nv ? 'Marked as done' : 'Marked as unread');
+    return;
+  }
   if (t.dataset.rate !== undefined) {
     e.stopPropagation();
     const i = t.dataset.rate.lastIndexOf('|');
@@ -1538,7 +1592,7 @@ document.addEventListener('click', e => {
     setRate(key, v);
     const redraw = () => { if (!$('#player').hidden) renderPlayer(); else { const y = scrollY; render(); scrollTo(0, y); } };
     if (v === -1 && rateOf(key) === -1) {
-      toast(key.startsWith('N:') ? 'Narrator disliked: hidden from search and shuffle.' : 'Disliked: hidden from search and shuffle.', 7000,
+      toast(key.startsWith('N:') ? 'Narrator marked bad: hidden from search and shuffle.' : 'Marked bad: hidden from search and shuffle.', 7000,
         ['Undo', () => { S.rate[key] = { v: before, at: Date.now() }; if (beforeFav) S.fav[key] = { on: true, at: Date.now() }; touch(); redraw(); toast('Restored'); }]);
     }
     redraw();
@@ -1658,12 +1712,18 @@ $('#plNarrFav').onclick =() => { if (player.item && player.item.narr) { toggleFa
 $('#setBad').onchange = e => { LS.set('lb_showbad', e.target.checked); render(); };
 $('#setGroup').onchange = e => { LS.set('lb_group', e.target.checked); render(); };
 $('#setIconTags').onchange = e => { LS.set('lb_icontags', e.target.checked); render(); };
+$('#setHideDone').onchange = e => {
+  LS.set('lb_hidedone', e.target.checked);
+  if (e.target.checked) { filt.likes.add('notdone'); filt.likes.delete('done'); }
+  else filt.likes.delete('notdone');
+  render();
+};
 $('#plFolder').onclick =() => { if (!player.item) return; openDrop = null; $('#player').hidden = true; pushState(); tab = 'browse'; browsePath = player.item.f.p; render(); scrollTo(0, 0); };
 setInterval(() => { if (!$('#player').hidden && player.sleepAt) renderPlayer(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { savePos(true); if (dirty) sync().catch(() => {}); } });
 
 /* instellingen */
-$('#setBtn').onclick = () => { $('#settings').hidden = false; $('#setAuto').checked = LS.get('lb_auto', true); $('#setBad').checked = LS.get('lb_showbad', false); $('#setGroup').checked = grouping(); $('#setIconTags').checked = iconTags();
+$('#setBtn').onclick = () => { $('#settings').hidden = false; $('#setAuto').checked = LS.get('lb_auto', true); $('#setBad').checked = LS.get('lb_showbad', false); $('#setGroup').checked = grouping(); $('#setIconTags').checked = iconTags(); $('#setHideDone').checked = LS.get('lb_hidedone', false);
   $('#setSecret').value = ''; $('#setSecret').placeholder = LS.get('lb_secret') ? 'Client secret saved' : 'Client secret (optional)';
   const ex = Auth.exp();
   $('#setStatus').textContent = (Auth.token() ? `Connected, token valid until ${new Date(ex).toLocaleTimeString('en-GB')}` : 'Not connected') +
