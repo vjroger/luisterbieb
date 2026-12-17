@@ -164,32 +164,43 @@ async function loadIndex(force = false) {
 
 /* Buiten GWA staan er geen [tags] in de bestandsnamen. Daar maak ik onderwerpen uit de mapindeling en uit woorden in titel en map. */
 const SUBJ = [
-  ['BDSM', /bdsm|bondage|dominan|domina|submissi|\bsub\b|kink|fetish|spank|shibari|\brope|slave|slaaf|\bmaster|mistress|meesteres|fansadox/i],
-  ['Romance', /romance|romantic|romantisch|liefde|\blove\b|lover|minnaar/i],
-  ['Paranormal', /paranormal|demon|vampir|werewolf|shifter|monster|alien|ghost|incubus|succubus|fae\b|dragon/i],
-  ['Lesbian', /lesbian|lesbisch|sapphic|\bf\/f\b|girl on girl/i],
-  ['Gay', /\bgay\b|\bm\/m\b|homo/i],
-  ['Taboo', /taboo|taboe|forbidden|verboden|\bstep ?(brother|sister|dad|mom|son|daughter)/i],
-  ['Group', /m[eé]nage|threesome|trio|foursome|gangbang|orgy|orgie|group sex|groepsseks/i],
-  ['Swingers', /swing|wife ?shar|hotwife|cuckold|open relationship/i],
-  ['Public', /public|exhibition|voyeur|in het openbaar/i],
-  ['Oral', /\boral|cunnilingus|fellatio|blow ?job|\bblow (him|her|each)|pijp|beffen|lick/i],
-  ['Anal', /\banal\b|anaal/i],
+  ['Femdom', /femdom|\bfdom\b|female dominan|mistress|meesteres|dominatrix/i],
+  ['BDSM', /bdsm|bondage|dominan|domina|submissi|\bsub\b|kink|fetish|spank|shibari|\brope\b|restrain|slave|slaaf|\bmaster\b|\bmeester\b|fansadox|collar|punish|flog|whip|discipline|boei|room\d*dom/i],
+  ['Hypnosis', /hypno|trance|mind ?control|brainwash/i],
+  ['Paranormal', /paranormal|demon|vampir|werewolf|weerwolf|shifter|shapeshift|monster|ghost|incubus|succubus|\bfae\b|faerie|fairy ?tale|bluebeard|dragon|witch|heks|magic|supernatural|\belf\b|elves|\borc\b|goblin|tentacle|fallen angel/i],
+  ['Sci-Fi', /sci-?fi|science fiction|space ?opera|alien|cyborg|robot|android|spaceship|starship|futurist|galaxy|\bmars\b/i],
+  ['Lesbian', /lesbian|lesbisch|sapphic|\bf\/f\b|girl[- ]on[- ]girl|\bwlw\b/i],
+  ['Gay', /\bgay\b|\bm\/m\b|homo|\bmlm\b|queer/i],
+  ['Genderbender', /gender ?bend|gender ?swap|futanari|\bfuta\b|transgender|shemale|ladyboy|feminization|sissy/i],
+  ['Taboo', /taboo|taboe|forbidden|verboden|\bstep ?(brother|sister|dad|mom|son|daughter|family)|stief|brotherlove|brotherly|incest|priest|reverend|\bnun\b/i],
+  ['DDLG', /\bddlg\b|\bmdlb\b|\babdl\b|age[- ]?play|\blittles\b|caregiver|daddy.?s (little )?girl|papa.?s meisje|babygirl/i],
+  ['Group', /m[eé]nage|threesome|trio|foursome|gangbang|orgy|orgie|group sex|groepsseks|harem|reverse harem|polyam|free ?use/i],
+  ['Swingers', /swing(er|ing)?\b|wife ?(shar|swap)|partner ?(swap|ruil)|hotwife|cuckold|\bcuck\b|open (relationship|marriage)|stag and vixen/i],
+  ['Public', /public sex|in public|exhibition|voyeur|openbaar|inflight|mile[- ]high|outdoor sex|beach sex|bathroom|elevator|caught/i],
+  ['Breeding', /breed(ing)?\b|hucow|lactat|impreg|pregnant|zwanger|creampie/i],
+  ['Oral', /\boral\b|cunniling|fellatio|blow ?job|\bblow (him|her|each)|_blow\b|deep ?throat|pijp|beffen|\blick(ing)?\b|facesit/i],
+  ['Anal', /\banal\b|anaal|ass[- ]fuck|backdoor|billen/i],
+  ['Prostate', /prostat|pegging|strap-?on|voorbind/i],
   ['Massage', /massage|lingam|yoni/i],
-  ['Tantra', /tantra|tantric|tao(ist|ism)?\b|chi kung|ecstasy/i],
-  ['Dirty talk', /dirty ?talk|talk dirty|sexting|phone sex/i],
-  ['Fantasy', /fantas|roleplay|role ?play|sex games|\bgames?\b|spel(len|letjes)/i],
-  ['Positions', /kama ?sutra|positions?\b|standje/i],
-  ['Orgasm', /orgasm|g-?spot|squirt|ejacul|climax|edging/i],
-  ['Prostate', /prostat|pegging/i],
+  ['Tantra', /tantra|tantric|tao(ist|ism)?\b|chi kung|sacred sex/i],
+  ['Dirty talk', /dirty ?talk|talk(ing)? dirty|sexting|phone sex|phrases of lust/i],
+  ['Fantasy', /fantas|role[- ]?play|\bspel\b|sex games|cosplay|uniform|nurse|verpleeg|doctor|dokter|teach(er|ing)?|leraar|lerares|professor|maid|babysitter|giantess/i],
+  ['Positions', /kama ?sutra|sex positions?|\bpositions?\b|standje/i],
+  ['Orgasm', /orgasm|g-?spot|squirt|spuit(en)?\b|ejacul|climax|edging|klaarkom/i],
   ['Stamina', /premature|erecti|stamina|last longer|potentie/i],
-  ['Relationship', /relationship|marriage|couples?\b|relatie|communicat/i],
-  ['Studies', /\bstudies\b|history|histor|science|psycholog|anthropolog|research/i],
-  ['Masturbation', /masturbat|self[- ]pleasure|solo sex/i],
-  ['Boss', /billionaire|\bboss\b|\bceo\b|office|kantoor|baas/i],
-  ['MILF', /milf|cougar|older woman|older man|daddy/i],
-  ['Cheating', /cheat|affair|vreemdg|overspel|unfaithful/i],
-  ['Virgin', /first time|virgin|maagd|eerste keer/i]
+  ['Masturbation', /masturbat|self[- ]pleasure|solo sex|vibrator|dildo|sex toys?|\bvibes\b|vingeren|aftrek/i],
+  ['Boss', /billionaire|millionaire|miljonair|tycoon|mogul|\bboss\b|\bceo\b|workplace|secretary|secretaresse|executive|office|kantoor|baas/i],
+  ['MILF', /\bmilf\b|cougar|older woman|oudere vrouw|buurvrouw/i],
+  ['Age', /age[- ]gap|older man|oudere man|silver fox|younger woman|younger man|may[- ]december|\bdaddy\b/i],
+  ['Cheating', /cheat(ing)?\b|affair|vreemdg|overspel|unfaithful|adultery|ontrouw/i],
+  ['Virgin', /first\s*time|virgin|maagd|eerste keer|innocen(ce|t)|deflower|coming of age|ontmaagd/i],
+  ['Historical', /historic|regency|victorian|medieval|highland|viking|pirate|western|cowboy|ranch|19th century|18th century/i],
+  ['Comfort', /comfort|pillow ?talk|sweet audio|aftercare|wholesome|cuddle|knuffel/i],
+  ['Humor', /humor|humour|comedy|funny|hilarious|parody/i],
+  ['Studies', /\bstudies\b|sexolog|history of sex|curious history|sex education|sex instruction|neuroscien|science of|psycholog|anthropolog|research|guide for adults|ph\.?d\b/i],
+  ['Relationship', /relationship|marriage|couples?\b|intimacy|relatie|huwelijk|communicat|dating|divorce|wedding|bride|husband|wife/i],
+  ['Romance', /romance|romantic|romantisch|liefde|\blove\b|lover|minnaar|passion|desire|seduc|verleid|one[- ]night/i],
+  ['Short', /short stor|antholog|\b\d+\s+stories\b|collection of .*stories|best .*erotica|verhalenbundel/i]
 ];
 /* korte namen voor de hoofdonderdelen (alleen in de app; de mappen op Drive blijven zoals ze zijn) */
 const TOPIC_LABEL = { '2 Better sex': 'Sexology', '4 Erotiek NL': 'NL', '6 BDSM & bondage': 'BDSM' };
@@ -197,12 +208,14 @@ const TOPIC_ICON = { '1 Dirty talk': '👄', '2 Better sex': '🎓', '3 Erotica'
 const topicLabel = t => TOPIC_LABEL[t] || t.replace(/^\d+\s+/, '');
 const topicIcon = t => TOPIC_ICON[t] || '';
 const SUBJ_ICON = {
-  'bdsm': '⛓', 'romance': '💕', 'paranormal': '🧛', 'lesbian': '👩‍❤️‍👩', 'gay': '👨‍❤️‍👨',
+  'bdsm': '⛓', 'romance': '💕', 'paranormal': '🧛', 'sci-fi': '🚀', 'science fiction': '🚀',
+  'lesbian': '👩‍❤️‍👩', 'gay': '👨‍❤️‍👨', 'genderbender': '⚧️', 'futanari': '⚧️',
   'taboo': '🫢', 'group': '🎉', 'swingers': '🍍', 'public': '👀', 'oral': '🍭',
   'anal': '🍑', 'massage': '💆‍♀️', 'tantra': '🪷', 'dirty talk': '👄', 'dirtytalk': '👄',
   'fantasy': '🎭', 'positions': '🤸‍♀️', 'orgasm': '💦', 'prostate': '🎯', 'stamina': '🔋',
   'relationship': '💑', 'studies': '🔬', 'masturbation': '🫳', 'mast': '🫳', 'boss': '💼',
-  'milf': '🍷', 'cheating': '🤫', 'virgin': '🌸',
+  'milf': '🍷', 'cheating': '🤫', 'virgin': '🌸', 'historical': '🏰', 'western': '🏰', 'regency': '🏰',
+  'humor': '🤭', 'comedy': '🤭',
   'f4m': '👩', 'f4a': '🧑', 'f': '🧑', 'f4f': '👭', 'ff4m': '👯‍♀️', 'fmf': '👯‍♀️',
   'm4f': '👨', 'm4a': '🧔', 'm': '👨', 'm4m': '👨‍❤️‍👨', 'a4a': '✨',
   'script fill': '📜', 'scriptfill': '📜', 'improv': '🎤', 'improvised': '🎤',
@@ -235,7 +248,7 @@ const SUBJ_ICON_RE = [
   [/french/i, '🇫🇷'], [/spanish|latina|latino/i, '🇪🇸'], [/german/i, '🇩🇪'], [/italian/i, '🇮🇹'], [/southern accent/i, '🇺🇸'],
   [/gentle\s*f(em)?dom/i, '👑'], [/f(em)?dom|mistress/i, '👠'], [/m(ale)?dom|\bmaster\b/i, '👔'], [/\b[fm]?sub\b|submiss/i, '🧎'],
   [/script\s*fill/i, '📜'], [/ramble/i, '🗣️'], [/improv/i, '🎤'], [/asmr|binaural/i, '👂'],
-  [/whisper|breathy/i, '🌬'], [/whimper|needy/i, '🥺'], [/moan|wet sound/i, '🔊'], [/giggl/i, '🤭'], [/cry/i, '😢'],
+  [/whisper|breathy/i, '🌬'], [/whimper|needy/i, '🥺'], [/moan|wet sound/i, '🔊'], [/giggl|humor|humour|comedy/i, '🤭'], [/cry/i, '😢'],
   [/cunnilingus|eating out|facesit/i, '👅'], [/cock worship|big cock|\bbbc\b/i, '🍆'], [/blow\s*job|\bbj\b|deep\s*throat|throat/i, '🍌'],
   [/hand\s*job|finger/i, '🤌'], [/vibrator|dildo|\btoys?\b/i, '📳'], [/pegging|strap-?on/i, '🔌'], [/prostat/i, '🎯'],
   [/creampie|breed|impreg|cum inside/i, '💧'], [/squirt|real orgasm|multiple orgasm/i, '🌊'], [/orgasm|climax/i, '💦'],
@@ -246,7 +259,9 @@ const SUBJ_ICON_RE = [
   [/yandere/i, '🔪'], [/ddlg|mdlb|daddy|mommy|caregiver/i, '🧸'], [/\bage\b|older/i, '🕯️'],
   [/\b(gfe|bfe)\b/i, '💝'], [/to lovers/i, '💞'], [/l-?bomb|love you/i, '💘'], [/kiss/i, '💋'],
   [/sweet|wholesome|comfort|aftercare|cuddle|gentle/i, '🫂'], [/sleep|\bsfw\b/i, '🌙'],
-  [/vampir|monster|demon|werewolf|shifter|alien|ghost|succubus|incubus|\bfae\b/i, '🧛'],
+  [/sci-?fi|science fiction|space|cyborg|robot|alien/i, '🚀'], [/gender\s*(bend|swap)|futanari|\bfuta\b|transgender|sissy/i, '⚧️'],
+  [/historic|regency|victorian|medieval|western|cowboy/i, '🏰'],
+  [/vampir|monster|demon|werewolf|shifter|ghost|succubus|incubus|\bfae\b/i, '🧛'],
   [/swing|hotwife|cuck|sharing/i, '🍍'], [/threesome|foursome|orgy|gangbang|group/i, '🎉'],
   [/public|voyeur|exhibition/i, '👀'], [/cheat|affair/i, '🤫'], [/virgin|first time/i, '🌸'],
   [/riding|cowgirl/i, '🐎'], [/massage/i, '💆‍♀️'], [/tantra/i, '🪷'], [/dirty\s*talk/i, '👄'],
@@ -272,7 +287,7 @@ function folderLabel(f) {
   return c === f ? f.name : c.name + ' – ' + f.name;
 }
 // submappen van Better sex als één woord
-const LAST = new Set(['Romance', 'Tantra']);  // minder belangrijk: achteraan in de rij
+const LAST = new Set(['Romance', 'Tantra', 'Short']);  // minder belangrijk: achteraan in de rij
 const SEXO = { 'Anal': 'Anal', 'Games, fantasy & roleplay': 'Fantasy', 'Massage': 'Massage', 'Oral': 'Oral', 'Orgasm, G-spot & ejaculation': 'Orgasm', 'Positions & Kama Sutra': 'Positions', 'Prostate & pegging': 'Prostate', 'Relationship, communication & general': 'Relationship', 'Stamina & erection': 'Stamina', 'Tantra & taoism': 'Tantra' };
 function folderIcon(f) {
   if (!f || !f.p) return '📁';
@@ -280,14 +295,18 @@ function folderIcon(f) {
   if (f.parts.length === 2 && f.parts[0] === '2 Better sex') return subjIcon(SEXO[f.name] || f.name) || '📁';
   return subjIcon(f.name) || '📁';
 }
-function addSubjectTags(tags, P, title) {
+function addSubjectTags(tags, P, primaryText, descText = '') {
   const have = new Set(tags.map(t => t.toLowerCase()));
   const add = t => { if (!have.has(t.toLowerCase())) { have.add(t.toLowerCase()); tags.push(t); } };
-  if (P[0] === '2 Better sex') { if (P[1]) add(SEXO[P[1]] || P[1].split(/[ ,&]/)[0]); return; }
+  if (P[0] === '2 Better sex' && P[1]) add(SEXO[P[1]] || P[1].split(/[ ,&]/)[0]);
   if (P[0] === '6 BDSM & bondage') add('BDSM');
-  if (P[0] === '1 Dirty talk') have.add('dirty talk');  // daar is dat al het onderwerp  // daar is de submap al het onderwerp
-  const text = title + ' ' + P.slice(1).join(' ');
+  const text = primaryText + ' ' + P.slice(1).join(' ');
   for (const [t, re] of SUBJ) if (re.test(text)) add(t);
+  if (descText && tags.length < 5) {
+    for (const [t, re] of SUBJ) { if (tags.length >= 5) break; if (re.test(descText)) add(t); }
+  }
+  if (P[0] === '1 Dirty talk') add('Dirty talk');
+  tags.sort((a, b) => LAST.has(a) - LAST.has(b));
 }
 
 function folderOf(p) {
@@ -315,10 +334,9 @@ function buildModel(idx) {
     const dot = name.lastIndexOf('.');
     const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
     let base = dot > 0 ? name.slice(0, dot) : name;
-    const tags = [];
-    base = base.replace(/\[([^\]]{1,48})\]/g, (m, t) => { for (let x of t.split(/[\/,|]/)) { x = x.trim(); if (x) tags.push(x); } return ' '; })
+    const tags = [], P = f.parts, isGwa = P[0] === '5 GWA';
+    base = base.replace(/\[([^\]]{1,48})\]/g, (m, t) => { if (isGwa) for (let x of t.split(/[\/,|]/)) { x = x.trim(); if (x) tags.push(x); } return ' '; })
       .replace(/\s+/g, ' ').replace(/^[\s\-_.]+|[\s\-_.]+$/g, '').trim();
-    const P = f.parts;
     // titel die alleen uit tags bestaat: gebruik de tags die geen doelgroep (F4M e.d.) zijn
     const tagTitle = () => tags.filter(t => !/^[a-z]{1,5}4[a-z]{1,5}$/i.test(t)).join(' · ');
     let narr = '', title = base || tagTitle() || (dot > 0 ? name.slice(0, dot) : name), subject = '', group = '';
@@ -334,11 +352,15 @@ function buildModel(idx) {
     if (kind === 'a' && (/af_nicole|kokoro|dena ?neural/i.test(name + ' ' + f.p) || P.some(p => /^(books|boeken)$/i.test(p))))
       narr = P[0] === '4 Erotiek NL' || /dena/i.test(name + ' ' + f.p) ? 'Dena (AI)' : 'af_nicole (AI)';
     if (GENERIC.test(title)) title = folderLabel(f) + ' – ' + title;  // "1", "CD 6", "Track 03" zeggen niets zonder map
-    // gegevens uit de catalogus: eigen regel van dit bestand, anders (zonder titel) die van de map
-    const own = META[id], m = own || META['F:' + f.p];
+    // gegevens uit de catalogus: eigen regel van dit bestand, anders (zonder titel) die van de map (of bovenliggende boekmap bij CD 1/Disc 1)
+    const own = META[id];
+    let m = own || META['F:' + f.p], curF = f;
+    while (!m && curF && curF.parent && curF.parent.parts.length >= 2 && (GENERIC.test(curF.name) || SKIPDIR.test(curF.name) || /\b(cd|disc|disk|part|deel)\s*\d+/i.test(curF.name))) {
+      curF = curF.parent; m = META['F:' + curF.p];
+    }
     if (own && own[0]) title = own[0];
     if (m && !narr && m[2] && P[0] !== '5 GWA') narr = m[2].split(/[;,]/)[0].trim();
-    if (P[0] !== '5 GWA') addSubjectTags(tags, P, title + ' ' + (m ? m[3] : ''));
+    if (P[0] !== '5 GWA') addSubjectTags(tags, P, [title, base, m ? (m[1] || '') : '', m ? (m[3] || '') : '', m ? (m[5] || '') : ''].join(' '), m ? (m[6] || '') : '');
     const cs = typeof cscore === 'number' && cscore > 0 ? cscore : (m && +m[8] > 0 ? +m[8] : 0);
     const cc = typeof ccount === 'number' && ccount > 0 ? ccount : (m && +m[9] > 0 ? +m[9] : 0);
     const nfLvl = typeof rnsfw === 'number' && rnsfw >= 1 ? rnsfw : (m && +m[10] >= 1 ? +m[10] : 0);
@@ -348,12 +370,12 @@ function buildModel(idx) {
     items.push(it);
     f.items.push(it);
     if (narr) narrators.set(narr, (narrators.get(narr) || 0) + 1);
-    for (const t of tags) { const k = t.toLowerCase(); tagCount.set(k, (tagCount.get(k) || 0) + 1); if (!tagDisp.has(k)) tagDisp.set(k, t); }
   }
   for (const f of folders) f.items.sort((a, b) => coll.compare(a.name, b.name));
   for (const f of folders) f.children.sort((a, b) => coll.compare(a.name, b.name));
   buildGroups();
   for (const g of groups.values()) groupMeta(g);
+  for (const it of items) for (const t of it.tags) { const k = t.toLowerCase(); tagCount.set(k, (tagCount.get(k) || 0) + 1); if (!tagDisp.has(k)) tagDisp.set(k, t); }
   const nAcc = new Map(), nfAcc = new Map();
   for (const it of items) {
     if (!it.narr) continue;
@@ -413,7 +435,7 @@ function buildGroups() {
   }
 }
 let META = {};
-function groupMeta(g) {  // titel, auteur, cover, catalogusscore en NSFW-niveau van een boek
+function groupMeta(g) {  // titel, auteur, cover, catalogusscore, NSFW-niveau en onderwerpen van een boek
   const m = META['F:' + g.f.p];
   if (m) {
     if (m[0]) g.title = m[0];
@@ -430,6 +452,16 @@ function groupMeta(g) {  // titel, auteur, cover, catalogusscore en NSFW-niveau 
     if (ri) { g.cscore = ri.cscore; g.ccount = ri.ccount || 0; }
   }
   if (!g.nsfw) g.nsfw = Math.max(0, ...g.items.map(i => i.nsfw || 0));
+  if (g.f.parts[0] !== '5 GWA') {
+    const gTags = [];
+    for (const it of g.items) for (const t of it.tags) if (!gTags.some(x => x.toLowerCase() === t.toLowerCase())) gTags.push(t);
+    addSubjectTags(gTags, g.f.parts, [g.title, g.author || '', m ? (m[3] || '') : '', m ? (m[5] || '') : ''].join(' '), (g.desc || (m && m[6]) || ''));
+    for (const it of g.items) {
+      for (const t of gTags) if (!it.tags.some(x => x.toLowerCase() === t.toLowerCase())) it.tags.push(t);
+      it.tags.sort((a, b) => LAST.has(a) - LAST.has(b));
+      it.hay = fold([it.title, it.name, it.tags.join(' '), it.narr, it.subject, g.f.parts[0] || '', it.author || g.author || '', it.series || ''].join(' '));
+    }
+  }
   for (const it of g.items) {
     if (g.cscore > 0 && !it.cscore) { it.cscore = g.cscore; it.ccount = g.ccount; }
     if (g.nsfw > 0 && !it.nsfw) it.nsfw = g.nsfw;
@@ -868,9 +900,10 @@ function metaLine(author, narrName, narrHTML, facts = [], tags = []) {
     }
     return `<span class="pc">${esc(sx)}</span>`;
   });
-  if (author && fold(author) !== fold(narrName || '')) p.push(`<span class="pc"><span class="by">${esc(author)}</span></span>`);
-  if (narrHTML) p.push(`<span class="pc">${narrHTML}</span>`);
-  const seen = new Set();
+  const who = [];
+  if (author && fold(author) !== fold(narrName || '')) who.push(`<span class="pc"><span class="by">${esc(author)}</span></span>`);
+  if (narrHTML) who.push(`<span class="pc">${narrHTML}</span>`);
+  const seen = new Set(), tagSpans = [];
   if (iconTags()) {
     const byIc = new Map(), plain = [];
     for (const t of tags) {
@@ -881,10 +914,14 @@ function metaLine(author, narrName, narrHTML, facts = [], tags = []) {
       if (ic) byIc.set(ic, byIc.has(ic) ? byIc.get(ic) + ', ' + t : t);
       else plain.push(t);
     }
-    for (const [ic, lbl] of byIc) p.push(`<span class="pc ic-only" title="${esc(lbl)}">${ic}</span>`);
-    for (const t of plain) p.push(`<span class="pc">${esc(t)}</span>`);
+    for (const [ic, lbl] of byIc) tagSpans.push(`<span class="pc ic-only" title="${esc(lbl)}">${ic}</span>`);
+    for (const t of plain) tagSpans.push(`<span class="pc">${esc(t)}</span>`);
+    const lead = who.length ? 5 : 8;
+    p.push(...tagSpans.slice(0, lead), ...who, ...tagSpans.slice(lead));
   } else {
-    for (const t of tags) { const k = fold(t).replace(/[^a-z0-9+]/g, ''); if (k.length < 2 || seen.has(k)) continue; seen.add(k); const ic = subjIcon(t); p.push(`<span class="pc">${esc((ic ? ic + ' ' : '') + t)}</span>`); }
+    for (const t of tags) { const k = fold(t).replace(/[^a-z0-9+]/g, ''); if (k.length < 2 || seen.has(k)) continue; seen.add(k); const ic = subjIcon(t); tagSpans.push(`<span class="pc">${esc((ic ? ic + ' ' : '') + t)}</span>`); }
+    const lead = who.length ? 2 : 4;
+    p.push(...tagSpans.slice(0, lead), ...who, ...tagSpans.slice(lead));
   }
   return p.length ? `<div class="pcs">${p.join('')}</div>` : '';
 }
