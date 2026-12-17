@@ -226,14 +226,16 @@ function folderOf(p) {
   return f;
 }
 
+const NSFW_LBL = ['', 'Onschuldig', 'Sensueel', 'Expliciet', 'Kinky', 'Extreem'];
+let narrScores = new Map(), narrNsfw = new Map();
 function buildModel(idx) {
-  folders = []; items = []; byPath = new Map(); narrators = new Map();
+  folders = []; items = []; byPath = new Map(); narrators = new Map(); narrScores = new Map(); narrNsfw = new Map();
   folderOf('');
   const fmap = idx.folders.map(p => folderOf(p));
   const tagCount = new Map();
   META = idx.meta || {};
   for (const r of idx.items) {
-    const [fi, name, id, size, dur] = r;
+    const [fi, name, id, size, dur, cscore, ccount, rnsfw] = r;
     const script = null;
     const f = fmap[fi];
     const dot = name.lastIndexOf('.');
@@ -263,7 +265,10 @@ function buildModel(idx) {
     if (own && own[0]) title = own[0];
     if (m && !narr && m[2] && P[0] !== '5 GWA') narr = m[2].split(/[;,]/)[0].trim();
     if (P[0] !== '5 GWA') addSubjectTags(tags, P, title + ' ' + (m ? m[3] : ''));
-    const it = { n: items.length, f, name, title: title || name, tags, narr, subject, group, id, size, dur: typeof dur === 'number' ? dur : 0, script, ext, kind };
+    const cs = typeof cscore === 'number' && cscore > 0 ? cscore : (m && +m[8] > 0 ? +m[8] : 0);
+    const cc = typeof ccount === 'number' && ccount > 0 ? ccount : (m && +m[9] > 0 ? +m[9] : 0);
+    const nfLvl = typeof rnsfw === 'number' && rnsfw >= 1 ? rnsfw : (m && +m[10] >= 1 ? +m[10] : 0);
+    const it = { n: items.length, f, name, title: title || name, tags, narr, subject, group, id, size, dur: typeof dur === 'number' ? dur : 0, cscore: cs, ccount: cc, nsfw: nfLvl, script, ext, kind };
     if (m) { it.author = m[1]; it.year = m[4]; it.series = m[5]; it.desc = m[6]; it.cover = m[7]; }
     it.hay = fold([it.title, name, tags.join(' '), narr, subject, P[0] || '', it.author || '', it.series || ''].join(' '));
     items.push(it);
@@ -275,6 +280,24 @@ function buildModel(idx) {
   for (const f of folders) f.children.sort((a, b) => coll.compare(a.name, b.name));
   buildGroups();
   for (const g of groups.values()) groupMeta(g);
+  const nAcc = new Map(), nfAcc = new Map();
+  for (const it of items) {
+    if (!it.narr) continue;
+    const sc = it.cscore || (it.g && it.g.cscore) || 0;
+    if (sc > 0) {
+      let a = nAcc.get(it.narr);
+      if (!a) { a = { sum: 0, cnt: 0, votes: 0 }; nAcc.set(it.narr, a); }
+      a.sum += sc; a.cnt++; a.votes += it.ccount || 0;
+    }
+    const nl = it.nsfw || (it.g && it.g.nsfw) || 0;
+    if (nl > 0) {
+      let b = nfAcc.get(it.narr);
+      if (!b) { b = { sum: 0, cnt: 0 }; nfAcc.set(it.narr, b); }
+      b.sum += nl; b.cnt++;
+    }
+  }
+  for (const [n, a] of nAcc) narrScores.set(n, { avg: a.sum / a.cnt, cnt: a.cnt, votes: a.votes });
+  for (const [n, b] of nfAcc) narrNsfw.set(n, b.sum / b.cnt);
   (function tot(f) { f.total = f.items.length; for (const c of f.children) f.total += tot(c); return f.total; })(byPath.get(''));
   topTags = [...tagCount.entries()].filter(([, c]) => c >= 25).sort((a, b) => b[1] - a[1]).slice(0, 60).map(([t]) => t);
   topics = byPath.get('').children.map(f => f.name);
@@ -309,23 +332,39 @@ function buildGroups() {
     if (parts.some(p => !p) || !f.children.every(c => !c.children.length && (GENERIC.test(c.name) || SKIPDIR.test(c.name) || /\b(cd|disc|disk|part|deel)\s*\d+/i.test(c.name)))) continue;
     const all = [];
     f.children.forEach((c, i) => { const p = parts[i]; if (p.single) all.push(p.single); else { groups.delete(p.key); all.push(...p.items); } });
-    const g = { key: 'F|' + f.p, title: folderLabel(f), f, items: all, narr: '', dur: all.reduce((s, i) => s + (i.dur || 0), 0), size: all.reduce((s, i) => s + i.size, 0) };
+    const g = { key: 'F|' + f.p, title: folderLabel(f), f, items: all, narr: '', dur: all.reduce((s, i) => s + (i.dur || 0), 0), size: all.reduce((s, i) => s + i.size, 0), cscore: 0, ccount: 0, nsfw: 0 };
     for (const it of all) it.g = g;
     groups.set(g.key, g);
   }
 }
 let META = {};
-function groupMeta(g) {  // titel, auteur en cover van een boek: uit de catalogus (map-regel) of van een van de delen
+function groupMeta(g) {  // titel, auteur, cover, catalogusscore en NSFW-niveau van een boek
   const m = META['F:' + g.f.p];
-  if (m) { if (m[0]) g.title = m[0]; g.author = m[1]; if (!g.narr && m[2]) g.narr = m[2].split(/[;,]/)[0].trim(); g.cover = m[7]; g.desc = m[6]; g.year = m[4]; }
+  if (m) {
+    if (m[0]) g.title = m[0];
+    g.author = m[1];
+    if (!g.narr && m[2]) g.narr = m[2].split(/[;,]/)[0].trim();
+    g.cover = m[7]; g.desc = m[6]; g.year = m[4];
+    if (+m[8] > 0) { g.cscore = +m[8]; g.ccount = +(m[9] || 0); }
+    if (+m[10] >= 1) g.nsfw = +m[10];
+  }
   if (!g.cover) g.cover = (g.items.find(i => i.cover) || {}).cover;
   if (!g.author) g.author = (g.items.find(i => i.author) || {}).author;
+  if (!g.cscore) {
+    const ri = g.items.find(i => i.cscore > 0);
+    if (ri) { g.cscore = ri.cscore; g.ccount = ri.ccount || 0; }
+  }
+  if (!g.nsfw) g.nsfw = Math.max(0, ...g.items.map(i => i.nsfw || 0));
+  for (const it of g.items) {
+    if (g.cscore > 0 && !it.cscore) { it.cscore = g.cscore; it.ccount = g.ccount; }
+    if (g.nsfw > 0 && !it.nsfw) it.nsfw = g.nsfw;
+  }
 }
 function makeGroup(key, title, f, list) {
   list.sort((a, b) => coll.compare(a.name, b.name));
   const narrs = new Set(list.map(i => i.narr));
   const g = { key, title, f, items: list, narr: narrs.size === 1 ? list[0].narr : '', dur: list.reduce((s, i) => s + (i.dur || 0), 0),
-    size: list.reduce((s, i) => s + i.size, 0) };
+    size: list.reduce((s, i) => s + i.size, 0), cscore: 0, ccount: 0, nsfw: 0 };
   for (const it of list) it.g = g;
   groups.set(key, g);
 }
@@ -350,17 +389,17 @@ function groupRow(g) {
   const heard = g.items.filter(x => (S.pos[x.id] || {}).done).length;
   const gp = groupProg(g);
   const open = openGroups.has(g.key);
-  const sub = [rateBadge(k), '☰ ' + g.items.length, g.dur ? '⏱ ' + fmtDur(g.dur) : fmtMB(g.size), heard ? `✓ ${heard}/${g.items.length}` : ''];
+  const sub = [catBadge(g.cscore), nsfwBadge(g.nsfw), rateBadge(k), '☰ ' + g.items.length, g.dur ? '⏱ ' + fmtDur(g.dur) : fmtMB(g.size), heard ? `✓ ${heard}/${g.items.length}` : ''];
   const narr = g.narr && tab !== 'narr' ? `<span class="who" data-narr="${esc(g.narr)}">🎙 ${esc(g.narr)}</span>` : '';
   const cur = player.item && player.item.g === g;
-  let h = `<li data-grp="${esc(g.key)}" class="grp r2${cur ? ' cur' : ''}">${icon(open ? '📖' : '📚', g.cover)}<div class="tx"><b>${esc(g.title)} <span class="caret">${open ? '▾' : '▸'}</span></b></div>` +
+  let h = `<li data-grp="${esc(g.key)}" class="grp r2${cur ? ' cur' : ''}${rateOf(k) === -1 ? ' bad' : ''}">${icon(open ? '📖' : '📚', g.cover)}<div class="tx"><b>${esc(g.title)} <span class="caret">${open ? '▾' : '▸'}</span></b></div>` +
     `<div class="btns">${tab === 'recent' ? `<button class="fav" data-unrecentg="${esc(g.key)}" title="Uit deze lijst halen">✕</button>` : ''}` +
     `<button class="fav ${isFav(k) ? 'on' : ''}" data-fav="${esc(k)}">${isFav(k) ? '♥' : '♡'}</button>` +
     `<button class="fav" data-playgrp="${esc(g.key)}" title="Afspelen">▶︎</button></div>` +
     `<div class="meta">${metaLine(g.author, g.narr, narr, sub)}` +
     (gp > 0 && gp < 1 ? `<div class="prog"><div style="width:${(gp * 100).toFixed(1)}%"></div></div>` : '') + `</div></li>`;
   if (open) h += `<li data-part="1" class="subctl"><button class="shuf" data-shufgrp="${esc(g.key)}">🔀 Hoofdstukken door elkaar</button>` +
-    `<span class="rate-sm">${starsHTML(k)}</span></li>` + g.items.map(it => itemRow(it).replace('<li ', '<li data-part="1" ')).join('');
+    `<span class="rate-sm">${voteHTML(k, g.cscore, g.ccount, '', g.nsfw)}</span></li>` + g.items.map(it => itemRow(it).replace('<li ', '<li data-part="1" ')).join('');
   return h;
 }
 /* lijst met items, waarbij delen van één boek samen één regel worden */
@@ -378,27 +417,66 @@ let itemById = new Map();
 const tagDisp = new Map();
 const tagName = k => tagDisp.get(k) || k;
 
-/* ---------------- opgeslagen toestand (favorieten, posities) ---------------- */
+/* ---------------- opgeslagen toestand (likes, dislikes, posities) ---------------- */
 let S = LS.get('lb_s', { fav: {}, pos: {}, last: {}, rate: {} });
 if (!S.rate) S.rate = {};
 const STATE_KEYS = ['fav', 'pos', 'last', 'rate'];
-/* beoordeling: 1-5 sterren, -1 = bagger (verborgen), 0 = geen */
-function rateOf(key) { return (S.rate[key] && S.rate[key].v) || 0; }
-function setRate(key, v) { S.rate[key] = { v: rateOf(key) === v ? 0 : v, at: Date.now() }; touch(); }
-function isBagger(it) { return rateOf(it.id) === -1 || (!!it.narr && rateOf('N:' + it.narr) === -1); }
+const fmtSc = v => v > 0 ? v.toFixed(2).replace('.', ',') : '';
+const fmtCnt = c => c >= 1000 ? (c / 1000).toFixed(1).replace('.0', '').replace('.', ',') + 'k' : (c > 0 ? String(c) : '');
+function catScoreOf(it) { if (!it) return 0; return (it.g && grouping() && it.g.cscore) ? it.g.cscore : (it.cscore || (it.g && it.g.cscore) || 0); }
+function catCountOf(it) { if (!it) return 0; return (it.g && grouping() && it.g.ccount) ? it.g.ccount : (it.ccount || (it.g && it.g.ccount) || 0); }
+function nsfwOf(it) { if (!it) return 0; return (it.g && grouping() && it.g.nsfw) ? it.g.nsfw : (it.nsfw || (it.g && it.g.nsfw) || 0); }
+function catBadge(sc) { return sc > 0 ? '★ ' + fmtSc(sc) : ''; }
+function nsfwBadge(lvl) { return lvl >= 1 ? '🌶 ' + Math.round(lvl) : ''; }
+function nsfwPillHTML(lvl) {
+  if (!(lvl >= 1)) return '';
+  const r = Math.min(5, Math.max(1, Math.round(lvl)));
+  const disp = Number.isInteger(lvl) ? `${r}/5` : lvl.toFixed(1).replace('.', ',');
+  return `<span class="nsfw-pill nf${r}" title="NSFW-intensiteit ${disp} (${NSFW_LBL[r]})">🌶 ${disp} · ${NSFW_LBL[r]}</span>`;
+}
+function catStarsHTML(sc, cnt, suffix = '') {
+  if (!(sc > 0)) return '';
+  const pct = Math.min(100, Math.max(0, sc * 20)).toFixed(1);
+  const cTxt = cnt > 0 ? `(${esc(fmtCnt(cnt))}${suffix})` : (suffix ? `(${suffix.trim()})` : '');
+  return `<span class="catrate" title="Catalogusscore ${fmtSc(sc)} op 5"><span class="cstars" aria-hidden="true">★★★★★<span style="width:${pct}%">★★★★★</span></span><span class="catnum">${fmtSc(sc)}</span>${cTxt ? `<span class="catcnt">${cTxt}</span>` : ''}</span>`;
+}
+/* persoonlijke voorkeur: ♥ like (S.fav[key].on) en 👎 dislike/bagger (S.rate[key].v === -1) */
+function rateOf(key) { return (S.rate[key] && S.rate[key].v === -1) ? -1 : 0; }
+function setRate(key, v) {
+  const nv = v === -1 && rateOf(key) !== -1 ? -1 : 0;
+  S.rate[key] = { v: nv, at: Date.now() };
+  if (nv === -1 && isFav(key)) S.fav[key] = { on: false, at: Date.now() };
+  touch();
+}
+function isBagger(it) { return rateOf(it.id) === -1 || !!(it.g && rateOf('G:' + it.g.key) === -1) || (!!it.narr && rateOf('N:' + it.narr) === -1); }
+function isLikedItem(it) { return isFav(it.id) || !!(it.g && isFav('G:' + it.g.key)) || (!!it.narr && isFav('N:' + it.narr)); }
+function personalScore(it) {
+  if (rateOf(it.id) === -1 || (it.g && rateOf('G:' + it.g.key) === -1)) return -3;
+  if (isBagger(it)) return -2;
+  const ownLike = isFav(it.id) || !!(it.g && isFav('G:' + it.g.key));
+  return (ownLike ? 2 : 0) + (it.narr && isFav('N:' + it.narr) ? 1 : 0);
+}
 function hideBagger() { return !LS.get('lb_showbad', false); }
 function listened(it) { const p = S.pos[it.id]; return !!p && (p.done || p.t > 60); }
-function starsHTML(key) {
-  const v = rateOf(key);
-  // 👎 bewust ver van de sterren, op een eigen regel en met tekst
-  return '<span class="ratewrap"><span class="rate">' + [1, 2, 3, 4, 5].map(n => `<button class="star ${v >= n ? 'on' : ''}" data-rate="${esc(key)}|${n}">${v >= n ? '★' : '☆'}</button>`).join('') +
-    `</span><button class="thumb ${v === -1 ? 'on' : ''}" data-rate="${esc(key)}|-1">${v === -1 ? '👎 Bagger (tik om op te heffen)' : '👎 Bagger'}</button></span>`;
+function voteHTML(key, sc = 0, cnt = 0, suffix = '', nsfwLvl = 0) {
+  const liked = isFav(key), bad = rateOf(key) === -1;
+  const infoRow = (sc > 0 || nsfwLvl >= 1) ? `<span class="pbtns">${catStarsHTML(sc, cnt, suffix)}${nsfwPillHTML(nsfwLvl)}</span>` : '';
+  return `<span class="ratewrap">${infoRow}<span class="pbtns">` +
+    `<button class="likebtn ${liked ? 'on' : ''}" data-fav="${esc(key)}">${liked ? '♥ Geliket' : '♡ Like'}</button>` +
+    `<button class="thumb ${bad ? 'on' : ''}" data-rate="${esc(key)}|-1">${bad ? '👎 Dislike (actief)' : '👎 Dislike'}</button>` +
+    `</span></span>`;
 }
-function rateBadge(key) { const v = rateOf(key); return v === -1 ? '👎' : v > 0 ? '★'.repeat(v) : ''; }
+function rateBadge(key) { return rateOf(key) === -1 ? '👎' : ''; }
 let dirty = false, syncT = null, stateFileId = LS.get('lb_sfid');
 function touch() { dirty = true; LS.set('lb_s', S); clearTimeout(syncT); syncT = setTimeout(() => sync().catch(() => {}), 20000); }
 function isFav(key) { return !!(S.fav[key] && S.fav[key].on); }
-function toggleFav(key) { S.fav[key] = { on: !isFav(key), at: Date.now() }; touch(); return isFav(key); }
+function toggleFav(key) {
+  const nv = !isFav(key);
+  S.fav[key] = { on: nv, at: Date.now() };
+  if (nv && rateOf(key) === -1) S.rate[key] = { v: 0, at: Date.now() };
+  touch();
+  return nv;
+}
 function merge(a, b) {
   const out = {};
   for (const k of STATE_KEYS) out[k] = { ...(a[k] || {}) };
@@ -535,11 +613,28 @@ function nextTrack() { const nx = nextInQueue(); if (nx) play(nx, player.queue, 
 
 /* ---------------- weergave ---------------- */
 let tab = 'search', browsePath = '', narrSel = null, limit = 150;
-const filt = { topic: null, tags: new Set(), kind: 'a', dur: null, sort: LS.get('lb_sort', 'rel') };
+const normSort = (v, fb) => v === 'score' ? 'cscore' : (v || fb);
+const filt = { topic: null, tags: new Set(), kind: 'a', dur: null, minScore: 0, nsfw: new Set(), pref: null, sort: normSort(LS.get('lb_sort', 'rel'), 'rel') };
 const DURS = [['d10', '≤ 10 min', 0, 600], ['d20', '10–20 min', 600, 1200], ['d40', '20–40 min', 1200, 2400], ['d60', '40–60 min', 2400, 3600], ['dlong', '> 1 uur', 3600, 1e9]];
-const SORTS = [['rel', 'Beste match'], ['az', 'A–Z'], ['short', 'Kortst'], ['long', 'Langst'], ['score', 'Score']];
-const nf = { sort: LS.get('lb_nsort', 'count'), fav: false, rated: false, min: 0 };
-const NSORTS = [['count', 'Meeste'], ['az', 'A–Z'], ['score', 'Score']];
+const SCORE_FILTS = [[4.2, '★ 4,2+'], [4.0, '★ 4,0+'], [3.75, '★ 3,75+'], [0.01, '★ Met score']];
+const NSFW_FILTS = [[1, '🌶 1 Onschuldig'], [2, '🌶 2 Sensueel'], [3, '🌶 3 Expliciet'], [4, '🌶 4 Kinky'], [5, '🌶 5 Extreem']];
+const SORTS = [
+  ['rel', 'Beste match'],
+  ['cscore', '★ Hoog → laag'],
+  ['cscore_asc', '★ Laag → hoog'],
+  ['pscore', '♥ Persoonlijk'],
+  ['nsfw_asc', '🌶 Mild → extreem'],
+  ['nsfw_desc', '🌶 Extreem → mild'],
+  ['az', 'A–Z'],
+  ['short', 'Kortst'],
+  ['long', 'Langst'],
+  ['year', 'Nieuwste']
+];
+const BSORTS = SORTS.slice(1);
+let browseSort = normSort(LS.get('lb_bsort', 'az'), 'az');
+const nf = { sort: normSort(LS.get('lb_nsort', 'count'), 'count'), pref: null, minScore: 0, min: 0 };
+const ndf = { sort: normSort(LS.get('lb_ndsort', 'cscore'), 'cscore'), pref: null, minScore: 0, nsfw: new Set() };
+const NSORTS = [['count', 'Meeste'], ['cscore', '★ Hoog → laag'], ['pscore', '♥ Persoonlijk'], ['nsfw_asc', '🌶 Mild → extreem'], ['nsfw_desc', '🌶 Extreem → mild'], ['az', 'A–Z']];
 const NMINS = [0, 5, 10, 25, 50, 100];
 /* knop "⇅ Sort" met daaronder onzichtbaar de keuzelijst: tikken opent de keuzes van de iPhone */
 function sortBtn(id, opts, cur) {
@@ -547,7 +642,22 @@ function sortBtn(id, opts, cur) {
   return `<label class="sortbtn" title="Sorteren">⇅ ${esc(l)}${sortSelect(id, opts, cur)}</label>`;
 }
 function sortSelect(id, opts, cur) { return `<select id="${id}" class="sel">${opts.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('')}</select>`; }
-function scoreKey(v) { return v === -1 ? -2 : v; }
+function sortItemsBy(arr, s, relFn) {
+  const D = it => it.dur || (s === 'short' ? 1e9 : -1);
+  const Y = it => parseInt(it.year || (it.g && it.g.year) || 0, 10) || 0;
+  if (s === 'az') arr.sort((a, b) => coll.compare(a.title, b.title));
+  else if (s === 'short') arr.sort((a, b) => D(a) - D(b) || coll.compare(a.title, b.title));
+  else if (s === 'long') arr.sort((a, b) => D(b) - D(a) || coll.compare(a.title, b.title));
+  else if (s === 'cscore') arr.sort((a, b) => catScoreOf(b) - catScoreOf(a) || catCountOf(b) - catCountOf(a) || coll.compare(a.title, b.title));
+  else if (s === 'cscore_asc') arr.sort((a, b) => ((catScoreOf(a) || 99) - (catScoreOf(b) || 99)) || catCountOf(b) - catCountOf(a) || coll.compare(a.title, b.title));
+  else if (s === 'pscore') arr.sort((a, b) => personalScore(b) - personalScore(a) || catScoreOf(b) - catScoreOf(a) || coll.compare(a.title, b.title));
+  else if (s === 'nsfw_asc') arr.sort((a, b) => ((nsfwOf(a) || 9) - (nsfwOf(b) || 9)) || catScoreOf(b) - catScoreOf(a) || coll.compare(a.title, b.title));
+  else if (s === 'nsfw_desc') arr.sort((a, b) => nsfwOf(b) - nsfwOf(a) || catScoreOf(b) - catScoreOf(a) || coll.compare(a.title, b.title));
+  else if (s === 'year') arr.sort((a, b) => Y(b) - Y(a) || catScoreOf(b) - catScoreOf(a) || coll.compare(a.title, b.title));
+  else if (relFn) arr.sort((a, b) => relFn(a) - relFn(b) || coll.compare(a.title, b.title));
+  else arr.sort((a, b) => coll.compare(a.title, b.title));
+  return arr;
+}
 const view = $('#view');
 const stack = [];
 
@@ -561,11 +671,14 @@ function icon(ic, cover) {
 function itemRow(it) {
   const pr = progOf(it);
   const ic = it.kind === 'a' ? (pr === 1 ? '✓' : '🎧') : it.kind === 'b' ? '📖' : '🎬';
-  const sub = [rateBadge(it.id), it.dur ? '⏱ ' + fmtDur(it.dur) : fmtMB(it.size)];
+  const inGrp = !!(it.g && grouping());
+  const showSc = !inGrp ? catBadge(catScoreOf(it)) : '';
+  const showNf = !inGrp ? nsfwBadge(nsfwOf(it)) : '';
+  const sub = [showSc, showNf, rateBadge(it.id), it.dur ? '⏱ ' + fmtDur(it.dur) : fmtMB(it.size)];
   const nk = 'N:' + it.narr;
   const narr = it.narr && tab !== 'narr' ? `<span class="who" data-narr="${esc(it.narr)}">🎙 ${esc(it.narr)}${isFav(nk) ? ' ♥' : ''}${rateOf(nk) === -1 ? ' 👎' : ''}</span>` : '';
-  const cov = it.g && grouping() ? '' : it.cover;  // hoofdstukken binnen een boek: geen herhaalde cover
-  const author = it.g && grouping() ? '' : it.author;
+  const cov = inGrp ? '' : it.cover;  // hoofdstukken binnen een boek: geen herhaalde cover
+  const author = inGrp ? '' : it.author;
   return `<li data-it="${it.n}" class="r2${player.item === it ? ' cur' : ''}${isBagger(it) ? ' bad' : ''}">${icon(ic, cov)}<div class="tx"><b>${esc(it.title)}</b></div>` +
     `<div class="btns">${tab === 'recent' ? `<button class="fav" data-unrecent="${esc(it.id)}" title="Uit deze lijst halen">✕</button>` : ''}` +
     `<button class="fav ${isFav(it.id) ? 'on' : ''}" data-fav="${esc(it.id)}">${isFav(it.id) ? '♥' : '♡'}</button>` +
@@ -576,12 +689,20 @@ function itemRow(it) {
 /* auteur en verteller op één regel; is de auteur zelf de verteller, dan maar één keer */
 /* alles op één regel: wat niet meer past valt in zijn geheel weg (geen halve woorden, geen tweede regel) */
 function metaLine(author, narrName, narrHTML, facts = [], tags = []) {
-  const p = facts.filter(Boolean).map(esc);
-  if (author && fold(author) !== fold(narrName || '')) p.push(`<span class="by">${esc(author)}</span>`);
-  if (narrHTML) p.push(narrHTML);
+  const p = facts.filter(Boolean).map(x => {
+    const sx = String(x);
+    if (sx.startsWith('★')) return `<span class="pc sc">${esc(sx)}</span>`;
+    if (sx.startsWith('🌶')) {
+      const lv = Math.min(5, Math.max(1, parseInt(sx.replace(/\D+/g, ''), 10) || 3));
+      return `<span class="pc nf nf${lv}" title="NSFW ${lv}/5: ${NSFW_LBL[lv]}">${esc(sx)}</span>`;
+    }
+    return `<span class="pc">${esc(sx)}</span>`;
+  });
+  if (author && fold(author) !== fold(narrName || '')) p.push(`<span class="pc"><span class="by">${esc(author)}</span></span>`);
+  if (narrHTML) p.push(`<span class="pc">${narrHTML}</span>`);
   const seen = new Set();
-  for (const t of tags) { const k = fold(t).replace(/[^a-z0-9+]/g, ''); if (k.length < 2 || seen.has(k)) continue; seen.add(k); p.push(esc(t)); }
-  return p.length ? `<div class="pcs">${p.map(x => `<span class="pc">${x}</span>`).join('')}</div>` : '';
+  for (const t of tags) { const k = fold(t).replace(/[^a-z0-9+]/g, ''); if (k.length < 2 || seen.has(k)) continue; seen.add(k); p.push(`<span class="pc">${esc(t)}</span>`); }
+  return p.length ? `<div class="pcs">${p.join('')}</div>` : '';
 }
 function folderRow(f) {
   const k = 'F:' + f.p;
@@ -589,8 +710,11 @@ function folderRow(f) {
     `<button class="fav ${isFav(k) ? 'on' : ''}" data-fav="${esc(k)}">${isFav(k) ? '♥' : '♡'}</button></li>`;
 }
 function narrRow(n, c) {
-  const k = 'N:' + n;
-  return `<li data-narr="${esc(n)}" class="${rateOf(k) === -1 ? 'bad' : ''}"><span class="ic">🎙</span><div class="tx"><b>${esc(n)}</b><small>${[rateBadge(k), c + ' verhalen'].filter(Boolean).join(' — ')}</small></div>` +
+  const k = 'N:' + n, ns = narrScores.get(n), nnf = narrNsfw.get(n) || 0;
+  const scPart = ns && ns.avg > 0 ? `<span class="cscore-txt">★ ${fmtSc(ns.avg)}</span>` : '';
+  const nfPart = nnf > 0 ? `<span class="nf${Math.round(nnf)}">🌶 ${nnf.toFixed(1).replace('.', ',')}</span>` : '';
+  const parts = [scPart, nfPart, rateBadge(k) ? esc(rateBadge(k)) : '', esc(c === 1 ? '1 verhaal' : c + ' verhalen')].filter(Boolean).join(' · ');
+  return `<li data-narr="${esc(n)}" class="${rateOf(k) === -1 ? 'bad' : ''}"><span class="ic">🎙</span><div class="tx"><b>${esc(n)}</b><small>${parts}</small></div>` +
     `<button class="fav ${isFav(k) ? 'on' : ''}" data-fav="${esc(k)}">${isFav(k) ? '♥' : '♡'}</button></li>`;
 }
 function shuffleBtn(ctx, label, compact) {
@@ -647,7 +771,7 @@ function shuffle(list, mode) {
   mode = mode || LS.get('lb_shufmode', 'book');
   if (mode === 'off' || mode === 'inbook') mode = 'book';
   const { q, n } = shuffleQueue(list, mode);
-  if (!q.length) { toast('Alles hier heb je al beluisterd (of is bagger).', 3500); return; }
+  if (!q.length) { toast('Alles hier heb je al beluisterd (of is gedisliket).', 3500); return; }
   player.shuffle = mode; player.pool = list;
   play(q[0], q, true);
   toast(`${mode === 'story' ? 'Losse verhalen' : 'Per boek'}: ${n.toLocaleString('nl')} nog niet beluisterd`);
@@ -697,12 +821,16 @@ function render() {
 function matchItems(q) {
   const toks = fold(q).split(/\s+/).filter(Boolean);
   const tagKeys = [...filt.tags];
-  const hideBad = hideBagger();
+  const hideBad = hideBagger() && filt.pref !== 'dislike';
   const dr = filt.dur && DURS.find(d => d[0] === filt.dur);
   const res = [];
   for (const it of items) {
     if (filt.kind !== 'all' && it.kind !== filt.kind) continue;
     if (hideBad && isBagger(it)) continue;
+    if (filt.pref === 'like' && !isLikedItem(it)) continue;
+    if (filt.pref === 'dislike' && !isBagger(it)) continue;
+    if (filt.minScore > 0 && catScoreOf(it) < filt.minScore) continue;
+    if (filt.nsfw.size && !filt.nsfw.has(nsfwOf(it))) continue;
     if (dr && !(it.dur > dr[2] && it.dur <= dr[3])) continue;
     if (filt.topic && it.f.parts[0] !== filt.topic) continue;
     if (tagKeys.length && !tagKeys.every(t => it.tags.some(x => x.toLowerCase() === t))) continue;
@@ -711,16 +839,7 @@ function matchItems(q) {
   }
   const fq = fold(q.trim());
   const rel = it => (fq && fold(it.title).includes(fq) ? 0 : 1);
-  const s = filt.sort;
-  const D = it => it.dur || (s === 'short' ? 1e9 : -1);
-  if (s === 'az') res.sort((a, b) => coll.compare(a.title, b.title));
-  else if (s === 'short') res.sort((a, b) => D(a) - D(b) || coll.compare(a.title, b.title));
-  else if (s === 'long') res.sort((a, b) => D(b) - D(a) || coll.compare(a.title, b.title));
-  else if (s === 'score') {
-    const sc = it => scoreKey(rateOf(it.id)) * 10 + (it.narr ? scoreKey(rateOf('N:' + it.narr)) : 0) + (isFav(it.id) ? 5 : 0);
-    res.sort((a, b) => sc(b) - sc(a) || coll.compare(a.title, b.title));
-  } else res.sort((a, b) => rel(a) - rel(b) || coll.compare(a.title, b.title));
-  return res;
+  return sortItemsBy(res, filt.sort, rel);
 }
 
 function renderSearch() {
@@ -734,18 +853,28 @@ function renderSearch() {
   const avail = [...tc.entries()].filter(([t, c]) => (c < res.length || res.length < 3) && !(!filt.topic && topicNames.has(tagName(t).toLowerCase()))).sort((a, b) => (LAST.has(tagName(a[0])) - LAST.has(tagName(b[0]))) || b[1] - a[1]).slice(0, 50);
   h += '<div class="chips">' + [...filt.tags].map(t => `<button class="chip on" data-tag="${esc(t)}">${esc(tagName(t))} ✕</button>`).join('') +
     avail.map(([t, c]) => `<button class="chip" data-tag="${esc(t)}">${esc(tagName(t))} <span class="cnt">${c.toLocaleString('nl')}</span></button>`).join('') + '</div>';
-  // derde rij: overige filters en sorteren
+  // derde rij: soort & speelduur
   h += '<div class="chips">' +
     [['a', '🎧 Audio'], ['b', '📖 Boeken'], ['v', '🎬 Video'], ['all', 'Alles']].map(([k, l]) => `<button class="chip ${filt.kind === k ? 'on' : ''}" data-kind="${k}">${l}</button>`).join('') +
     (!hasDur ? [] : DURS).map(([k, l]) => `<button class="chip ${filt.dur === k ? 'on' : ''}" data-dur="${k}">⏱ ${l}</button>`).join('') + '</div>';
-  if (!q && !filt.tags.size && !filt.topic && !filt.dur) {
-    h += '<p class="msg">Typ een titel, verteller of onderwerp, of kies hierboven een onderdeel of tag.</p>' +
+  // vierde rij: filter op persoonlijke waardering (♥ / 👎), catalogusscore (★) én NSFW-intensiteit (🌶 1–5)
+  h += '<div class="chips">' +
+    `<button class="chip ${filt.pref === 'like' ? 'on' : ''}" data-pref="like">♥ Geliket</button>` +
+    `<button class="chip bad-chip ${filt.pref === 'dislike' ? 'on' : ''}" data-pref="dislike">👎 Dislike</button>` +
+    SCORE_FILTS.map(([v, l]) => `<button class="chip sc-chip ${filt.minScore === v ? 'on' : ''}" data-minsc="${v}">${l}</button>`).join('') +
+    '</div>';
+  h += '<div class="chips">' +
+    NSFW_FILTS.map(([v, l]) => `<button class="chip nf-chip ${filt.nsfw.has(v) ? 'on' : ''}" data-nsfw="${v}">${l}</button>`).join('') +
+    '</div>';
+  const hasFilter = !!(q || filt.tags.size || filt.topic || filt.dur || filt.minScore || filt.nsfw.size || filt.pref || filt.sort !== 'rel');
+  if (!hasFilter) {
+    h += '<p class="msg">Typ een titel, verteller of onderwerp, of kies hierboven een onderdeel, tag, ★ score of 🌶 NSFW-niveau.</p>' +
       `<div class="ctrl">${shuffleBtn('all', '🔀 Verras me (hele bibliotheek)')}</div>`;
     view.innerHTML = h; return;
   }
   if (q) {
     const fq = fold(q);
-    const ns = [...narrators.entries()].filter(([n]) => fold(n).includes(fq) && !(hideBagger() && rateOf('N:' + n) === -1)).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const ns = [...narrators.entries()].filter(([n]) => fold(n).includes(fq) && !(hideBagger() && filt.pref !== 'dislike' && rateOf('N:' + n) === -1)).sort((a, b) => b[1] - a[1]).slice(0, 8);
     if (ns.length) h += '<div class="hdr"><h3>Vertellers</h3></div>' + listHTML(ns, ([n, c]) => narrRow(n, c));
     const fs = folders.filter(f => f.p && f.parts[0] !== '5 GWA' && f.items.length && fold(f.name).includes(fq) && (!filt.topic || f.parts[0] === filt.topic)).slice(0, 12);
     if (fs.length) h += '<div class="hdr"><h3>Mappen</h3></div>' + listHTML(fs, folderRow);
@@ -763,50 +892,93 @@ function renderBrowse() {
   for (let c = f; c; c = c.parent) crumbs.unshift(c);
   let h = '<div class="crumbs">' + crumbs.map(c => `<span data-folder="${esc(c.p)}">${esc(dirLabel(c))}</span>`).join(' › ') + '</div>';
   const aud = f.items.filter(x => x.kind === 'a');
+  const asBook = c => grouping() && !c.children.length && groups.get('F|' + c.p);
+  const subFolders = f.children.filter(c => !asBook(c));
+  const bookChildren = f.children.map(asBook).filter(Boolean);
+  const canSort = (f.items.length + bookChildren.length) >= 2;
   if (aud.length) {
     const lastId = (S.last['F:' + f.p] || {}).id;
     const resume = aud.find(x => x.id === lastId && !(S.pos[x.id] || {}).done) || aud.find(x => !(S.pos[x.id] || {}).done) || aud[0];
     h += `<div class="ctrl small"><button data-playfolder="${esc(f.p)}">▶︎ ${S.pos[resume.id] ? 'Verder: ' + esc(resume.title).slice(0, 40) : 'Map afspelen'}</button>` +
-      `<button data-fav="${esc('F:' + f.p)}">${isFav('F:' + f.p) ? '♥ Favoriet' : '♡ Favoriet'}</button>${shuffleBtn('F:' + f.p)}</div>`;
+      `<button data-fav="${esc('F:' + f.p)}">${isFav('F:' + f.p) ? '♥ Favoriet' : '♡ Favoriet'}</button>${shuffleBtn('F:' + f.p)}${canSort ? sortBtn('bsortSel', BSORTS, browseSort) : ''}</div>`;
   } else if (f.p) {
-    h += `<div class="ctrl small">${shuffleBtn('F:' + f.p, '🔀 Shuffle uit deze map')}</div>`;
+    h += `<div class="ctrl small">${shuffleBtn('F:' + f.p, '🔀 Shuffle uit deze map')}${canSort ? sortBtn('bsortSel', BSORTS, browseSort) : ''}</div>`;
   }
-  // een submap die zelf één boek is, tonen als boek (📚) in plaats van als map
-  const asBook = c => grouping() && !c.children.length && groups.get('F|' + c.p);
-  h += `<ul class="list">${f.children.map(c => asBook(c) ? groupRow(asBook(c)) : folderRow(c)).join('')}</ul>` + itemsHTML(f.items, limit);
+  // submappen die zelf één boek zijn, meesorteren op de gekozen volgorde
+  if (bookChildren.length && browseSort !== 'az') {
+    const gScore = g => g.cscore || 0;
+    const gNsfw = g => g.nsfw || 0;
+    const gPScore = g => rateOf('G:' + g.key) === -1 ? -3 : (isFav('G:' + g.key) ? 2 : 0) + (g.narr && isFav('N:' + g.narr) ? 1 : 0);
+    if (browseSort === 'cscore') bookChildren.sort((a, b) => gScore(b) - gScore(a) || (b.ccount || 0) - (a.ccount || 0) || coll.compare(a.title, b.title));
+    else if (browseSort === 'cscore_asc') bookChildren.sort((a, b) => ((gScore(a) || 99) - (gScore(b) || 99)) || coll.compare(a.title, b.title));
+    else if (browseSort === 'pscore') bookChildren.sort((a, b) => gPScore(b) - gPScore(a) || gScore(b) - gScore(a) || coll.compare(a.title, b.title));
+    else if (browseSort === 'nsfw_asc') bookChildren.sort((a, b) => ((gNsfw(a) || 9) - (gNsfw(b) || 9)) || gScore(b) - gScore(a) || coll.compare(a.title, b.title));
+    else if (browseSort === 'nsfw_desc') bookChildren.sort((a, b) => gNsfw(b) - gNsfw(a) || gScore(b) - gScore(a) || coll.compare(a.title, b.title));
+    else if (browseSort === 'short') bookChildren.sort((a, b) => (a.dur || 1e9) - (b.dur || 1e9));
+    else if (browseSort === 'long') bookChildren.sort((a, b) => (b.dur || -1) - (a.dur || -1));
+  }
+  const sortedItems = browseSort === 'az' ? f.items : sortItemsBy(f.items.slice(), browseSort);
+  h += `<ul class="list">${subFolders.map(folderRow).join('')}${bookChildren.map(groupRow).join('')}</ul>` + itemsHTML(sortedItems, limit);
   view.innerHTML = h;
-  lastList = f.items;
+  lastList = sortedItems;
 }
 
 function renderNarr() {
   const q = fold($('#q').value.trim());
   if (narrSel) {
-    const k = 'N:' + narrSel;
-    const arr = items.filter(i => i.narr === narrSel).sort((a, b) => coll.compare(a.title, b.title));
-    const heard = arr.filter(listened).length;
+    const k = 'N:' + narrSel, ns = narrScores.get(narrSel), nnf = narrNsfw.get(narrSel) || 0;
+    const allArr = items.filter(i => i.narr === narrSel);
+    const heard = allArr.filter(listened).length;
+    const hideBad = hideBagger() && ndf.pref !== 'dislike';
+    const arr = allArr.filter(it => {
+      if (hideBad && rateOf(it.id) === -1) return false;
+      if (ndf.pref === 'like' && !isFav(it.id) && !(it.g && isFav('G:' + it.g.key))) return false;
+      if (ndf.pref === 'dislike' && rateOf(it.id) !== -1 && !(it.g && rateOf('G:' + it.g.key) === -1)) return false;
+      if (ndf.minScore > 0 && catScoreOf(it) < ndf.minScore) return false;
+      if (ndf.nsfw.size && !ndf.nsfw.has(nsfwOf(it))) return false;
+      return true;
+    });
+    sortItemsBy(arr, ndf.sort);
     let h = `<div class="narrhead"><h2>🎙 ${esc(narrSel)}</h2>` +
-      `<p class="small">${arr.length} verhalen · ${heard} beluisterd</p>` +
-      `<div class="ctrl small"><button data-fav="${esc(k)}">${isFav(k) ? '♥ Favoriet' : '♡ Favoriet'}</button>${shuffleBtn(k)}</div>` +
-      `<div class="ctrl">${starsHTML(k)}</div></div>`;
-    h += itemsHTML(arr, limit);
+      `<p class="small">${allArr.length} verhalen · ${heard} beluisterd</p>` +
+      `<div class="ctrl">${voteHTML(k, ns ? ns.avg : 0, ns ? ns.cnt : 0, ' met score', nnf)}</div>` +
+      `<div class="ctrl small">${shuffleBtn(k)}</div></div>`;
+    h += '<div class="chips">' + sortBtn('ndsortSel', BSORTS, ndf.sort) +
+      `<button class="chip ${ndf.pref === 'like' ? 'on' : ''}" data-ndpref="like">♥ Geliket</button>` +
+      `<button class="chip bad-chip ${ndf.pref === 'dislike' ? 'on' : ''}" data-ndpref="dislike">👎 Dislike</button>` +
+      SCORE_FILTS.map(([v, l]) => `<button class="chip sc-chip ${ndf.minScore === v ? 'on' : ''}" data-ndmin="${v}">${l}</button>`).join('') +
+      '</div>';
+    h += '<div class="chips">' +
+      NSFW_FILTS.map(([v, l]) => `<button class="chip nf-chip ${ndf.nsfw.has(v) ? 'on' : ''}" data-ndnsfw="${v}">${l}</button>`).join('') +
+      '</div>';
+    h += arr.length ? itemsHTML(arr, limit) : '<p class="msg">Geen verhalen met dit filter.</p>';
     view.innerHTML = h; lastList = arr; return;
   }
-  const hb = hideBagger();
+  const hb = hideBagger() && nf.pref !== 'dislike';
   const arr = [...narrators.entries()].filter(([n, c]) => {
-    const k = 'N:' + n, v = rateOf(k);
+    const k = 'N:' + n, v = rateOf(k), ns = narrScores.get(n);
+    const navg = ns ? ns.avg : 0;
     if (q && !fold(n).includes(q)) return false;
     if (hb && v === -1) return false;
-    if (nf.fav && !isFav(k)) return false;
-    if (nf.rated && !(v > 0)) return false;
+    if (nf.pref === 'like' && !isFav(k)) return false;
+    if (nf.pref === 'dislike' && v !== -1) return false;
+    if (nf.minScore > 0 && navg < nf.minScore) return false;
     return c >= nf.min;
   });
-  const sc = n => scoreKey(rateOf('N:' + n)) * 2 + (isFav('N:' + n) ? 1 : 0);
+  const nCat = n => (narrScores.get(n) || {}).avg || 0;
+  const nNf = n => narrNsfw.get(n) || 0;
+  const nPers = n => (rateOf('N:' + n) === -1 ? -2 : 0) + (isFav('N:' + n) ? 2 : 0);
   if (nf.sort === 'az') arr.sort((a, b) => coll.compare(a[0], b[0]));
-  else if (nf.sort === 'score') arr.sort((a, b) => sc(b[0]) - sc(a[0]) || b[1] - a[1]);
+  else if (nf.sort === 'cscore') arr.sort((a, b) => nCat(b[0]) - nCat(a[0]) || b[1] - a[1] || coll.compare(a[0], b[0]));
+  else if (nf.sort === 'pscore') arr.sort((a, b) => nPers(b[0]) - nPers(a[0]) || nCat(b[0]) - nCat(a[0]) || b[1] - a[1]);
+  else if (nf.sort === 'nsfw_asc') arr.sort((a, b) => ((nNf(a[0]) || 9) - (nNf(b[0]) || 9)) || nCat(b[0]) - nCat(a[0]) || b[1] - a[1]);
+  else if (nf.sort === 'nsfw_desc') arr.sort((a, b) => nNf(b[0]) - nNf(a[0]) || nCat(b[0]) - nCat(a[0]) || b[1] - a[1]);
   else arr.sort((a, b) => b[1] - a[1] || coll.compare(a[0], b[0]));
   let h = '<div class="chips">' + sortBtn('nsortSel', NSORTS, nf.sort) +
-    `<button class="chip ${nf.fav ? 'on' : ''}" data-nf="fav">♥ Favorieten</button>` +
-    `<button class="chip ${nf.rated ? 'on' : ''}" data-nf="rated">★ Met score</button></div>`;
+    `<button class="chip ${nf.pref === 'like' ? 'on' : ''}" data-npref="like">♥ Geliket</button>` +
+    `<button class="chip bad-chip ${nf.pref === 'dislike' ? 'on' : ''}" data-npref="dislike">👎 Dislike</button>` +
+    [[4.0, '★ 4,0+'], [3.75, '★ 3,75+'], [0.01, '★ Met score']].map(([v, l]) => `<button class="chip sc-chip ${nf.minScore === v ? 'on' : ''}" data-nminsc="${v}">${l}</button>`).join('') +
+    '</div>';
   h += '<div class="chips">' + NMINS.map(m => `<button class="chip ${nf.min === m ? 'on' : ''}" data-nmin="${m}">${m ? m + '+ verhalen' : 'Alle aantallen'}</button>`).join('') + '</div>';
   h += `<p class="small">${arr.length.toLocaleString('nl')} vertellers. Typ bovenin om op naam te zoeken.</p>`;
   view.innerHTML = h + listHTML(arr.slice(0, limit), ([n, c]) => narrRow(n, c), Math.max(0, arr.length - limit));
@@ -820,17 +992,17 @@ function renderFav() {
   const is = keys.filter(k => !/^[NFG]:/.test(k)).map(k => itemById.get(k)).filter(Boolean);
   let h = '';
   if (gs.length) h += '<div class="hdr"><h3>Boeken</h3></div>' + `<ul class="list">${gs.map(groupRow).join('')}</ul>`;
-  if (!keys.length) h = '<p class="msg">Nog geen favorieten. Tik op ♡ bij een verhaal, map of verteller.</p>';
+  if (!keys.length) h = '<p class="msg">Nog geen likes. Tik op ♡ bij een verhaal, boek, map of verteller.</p>';
   else h += `<div class="ctrl small">${shuffleBtn('fav', '🔀 Shuffle uit al je favorieten')}</div>`;
   if (ns.length) h += '<div class="hdr"><h3>Vertellers</h3></div>' + listHTML(ns, n => narrRow(n, narrators.get(n) || 0));
   if (fs.length) h += '<div class="hdr"><h3>Mappen en boeken</h3></div>' + listHTML(fs, folderRow);
   if (is.length) h += '<div class="hdr"><h3>Verhalen</h3></div>' + itemsHTML(is, 1e9);
-  // alles wat je als bagger hebt gemarkeerd, met een knop om het terug te zetten
+  // alles wat je met 👎 (dislike/bagger) hebt gemarkeerd, met een knop om het terug te zetten
   const bad = Object.entries(S.rate).filter(([, r]) => r.v === -1).sort((a, b) => b[1].at - a[1].at).map(([k]) => k);
   if (bad.length) {
     const lbl = k => k.startsWith('N:') ? '🎙 ' + k.slice(2) : k.startsWith('G:') ? '📚 ' + ((groups.get(k.slice(2)) || {}).title || '?') :
       '🎧 ' + ((itemById.get(k) || {}).title || '?');
-    h += `<div class="hdr"><h3>👎 Bagger <span class="small">${bad.length}</span></h3><button class="shuf" data-togglebad="1">${showBadList ? 'Verbergen' : 'Tonen'}</button></div>`;
+    h += `<div class="hdr"><h3>👎 Dislike <span class="small">${bad.length}</span></h3><button class="shuf" data-togglebad="1">${showBadList ? 'Verbergen' : 'Tonen'}</button></div>`;
     if (showBadList) h += `<ul class="list">${bad.map(k => `<li class="bad-li"><div class="tx"><b>${esc(lbl(k))}</b></div><button class="shuf" data-unbad="${esc(k)}">Terugzetten</button></li>`).join('')}</ul>`;
   }
   view.innerHTML = h; lastList = is;
@@ -870,11 +1042,11 @@ function renderPlayer() {
   if (cover) { const u = coverURL(cover); if (pc.getAttribute('src') !== u) { pc.src = u; pc.onerror = () => pc.hidden = true; } pc.hidden = false; } else { pc.hidden = true; pc.removeAttribute('src'); }
   $('#plInfo').textContent = [g && g.title !== it.title ? '📚 ' + g.title : '', it.author || (g && g.author) || '', it.series || '', it.year || (g && g.year) || ''].filter(Boolean).join(' · ');
   $('#plDescW').hidden = !desc; $('#plDesc').textContent = desc || '';
-  const nk = 'N:' + it.narr;
+  const nk = 'N:' + it.narr, ns = it.narr ? narrScores.get(it.narr) : null;
   $('#plNarrRow').hidden = !it.narr;
-  $('#plNarr').textContent = it.narr ? '🎙 ' + it.narr + (rateOf(nk) === -1 ? ' 👎' : rateOf(nk) > 0 ? ' ' + '★'.repeat(rateOf(nk)) : '') : '';
+  $('#plNarr').textContent = it.narr ? '🎙 ' + it.narr + (ns && ns.avg > 0 ? ' · ★ ' + fmtSc(ns.avg) : '') + (rateOf(nk) === -1 ? ' 👎' : '') : '';
   $('#plNarrFav').textContent = isFav(nk) ? '♥' : '♡'; $('#plNarrFav').classList.toggle('on', isFav(nk));
-  $('#plRate').innerHTML = starsHTML(it.id);
+  $('#plRate').innerHTML = voteHTML(it.id, catScoreOf(it), catCountOf(it), '', nsfwOf(it));
   $('#miniSub').textContent = (player.shuffle ? '🔀 ' : '') + (it.narr || it.f.name);
   $('#plFolder').textContent = '📁 ' + it.f.p;
   $('#plTags').textContent = it.tags.join(' · ');
@@ -897,7 +1069,7 @@ let seeking = false;
 
 /* ---------------- gebeurtenissen ---------------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-togglebad],[data-unbad],[data-shufgrp],[data-grp],[data-playgrp],[data-unrecentg],[data-dur],[data-nf],[data-nmin],[data-unrecent],[data-clearrecent],[data-rate],[data-shuffle],[data-fav],[data-it],[data-folder],[data-narr],[data-more],[data-topic],[data-tag],[data-kind],[data-playfolder]');
+  const t = e.target.closest('[data-togglebad],[data-unbad],[data-shufgrp],[data-grp],[data-playgrp],[data-unrecentg],[data-dur],[data-minsc],[data-nsfw],[data-pref],[data-ndmin],[data-ndnsfw],[data-ndpref],[data-npref],[data-nminsc],[data-nmin],[data-unrecent],[data-clearrecent],[data-rate],[data-shuffle],[data-fav],[data-it],[data-folder],[data-narr],[data-more],[data-topic],[data-tag],[data-kind],[data-playfolder]');
   if (!t) return;
   if (t.dataset.togglebad !== undefined) { showBadList = !showBadList; const y = scrollY; render(); scrollTo(0, y); return; }
   if (t.dataset.unbad !== undefined) { S.rate[t.dataset.unbad] = { v: 0, at: Date.now() }; touch(); const y = scrollY; render(); scrollTo(0, y); toast('Teruggezet'); return; }
@@ -921,7 +1093,14 @@ document.addEventListener('click', e => {
     touch(); render(); return;
   }
   if (t.dataset.dur !== undefined) { filt.dur = filt.dur === t.dataset.dur ? null : t.dataset.dur; limit = 150; render(); return; }
-  if (t.dataset.nf !== undefined) { nf[t.dataset.nf] = !nf[t.dataset.nf]; limit = 150; render(); return; }
+  if (t.dataset.minsc !== undefined) { const v = +t.dataset.minsc; filt.minScore = filt.minScore === v ? 0 : v; limit = 150; render(); return; }
+  if (t.dataset.nsfw !== undefined) { const v = +t.dataset.nsfw; filt.nsfw.has(v) ? filt.nsfw.delete(v) : filt.nsfw.add(v); limit = 150; render(); return; }
+  if (t.dataset.pref !== undefined) { filt.pref = filt.pref === t.dataset.pref ? null : t.dataset.pref; limit = 150; render(); return; }
+  if (t.dataset.ndmin !== undefined) { const v = +t.dataset.ndmin; ndf.minScore = ndf.minScore === v ? 0 : v; limit = 150; render(); return; }
+  if (t.dataset.ndnsfw !== undefined) { const v = +t.dataset.ndnsfw; ndf.nsfw.has(v) ? ndf.nsfw.delete(v) : ndf.nsfw.add(v); limit = 150; render(); return; }
+  if (t.dataset.ndpref !== undefined) { ndf.pref = ndf.pref === t.dataset.ndpref ? null : t.dataset.ndpref; limit = 150; render(); return; }
+  if (t.dataset.npref !== undefined) { nf.pref = nf.pref === t.dataset.npref ? null : t.dataset.npref; limit = 150; render(); return; }
+  if (t.dataset.nminsc !== undefined) { const v = +t.dataset.nminsc; nf.minScore = nf.minScore === v ? 0 : v; limit = 150; render(); return; }
   if (t.dataset.nmin !== undefined) { nf.min = +t.dataset.nmin; limit = 150; render(); return; }
   if (t.dataset.unrecent !== undefined) {
     e.stopPropagation();
@@ -940,12 +1119,12 @@ document.addEventListener('click', e => {
     e.stopPropagation();
     const i = t.dataset.rate.lastIndexOf('|');
     const key = t.dataset.rate.slice(0, i), v = +t.dataset.rate.slice(i + 1);
-    const before = rateOf(key);
+    const before = rateOf(key), beforeFav = isFav(key);
     setRate(key, v);
     const redraw = () => { if (!$('#player').hidden) renderPlayer(); else { const y = scrollY; render(); scrollTo(0, y); } };
     if (v === -1 && rateOf(key) === -1) {
-      toast(key.startsWith('N:') ? 'Verteller is bagger: verborgen bij zoeken en shuffle.' : 'Bagger: verborgen bij zoeken en shuffle.', 7000,
-        ['Ongedaan maken', () => { S.rate[key] = { v: before, at: Date.now() }; touch(); redraw(); toast('Hersteld'); }]);
+      toast(key.startsWith('N:') ? 'Verteller gedisliket: verborgen bij zoeken en shuffle.' : 'Dislike: verborgen bij zoeken en shuffle.', 7000,
+        ['Ongedaan maken', () => { S.rate[key] = { v: before, at: Date.now() }; if (beforeFav) S.fav[key] = { on: true, at: Date.now() }; touch(); redraw(); toast('Hersteld'); }]);
     }
     redraw();
     return;
@@ -953,8 +1132,11 @@ document.addEventListener('click', e => {
   if (t.dataset.shuffle !== undefined) { shuffle(shufflePool(t.dataset.shuffle)); return; }
   if (t.dataset.fav !== undefined) {
     e.stopPropagation(); const on = toggleFav(t.dataset.fav);
+    if (!$('#player').hidden) { renderPlayer(); return; }
+    if (t.classList.contains('likebtn') || tab === 'fav' || filt.pref || nf.pref || ndf.pref || filt.sort === 'pscore') {
+      const y = scrollY; render(); scrollTo(0, y); return;
+    }
     t.classList.toggle('on', on); t.textContent = t.textContent.includes('Favoriet') ? (on ? '♥ Favoriet' : '♡ Favoriet') : (on ? '♥' : '♡');
-    if (tab === 'fav') render();
     return;
   }
   if (t.dataset.it !== undefined) { const it = items[+t.dataset.it]; openItem(it, it.g && grouping() ? it.g.items : folderQueue(it)); return; }
@@ -973,7 +1155,9 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'sortSel') { filt.sort = e.target.value; LS.set('lb_sort', filt.sort); limit = 150; render(); }
+  if (e.target.id === 'bsortSel') { browseSort = e.target.value; LS.set('lb_bsort', browseSort); limit = 150; render(); }
   if (e.target.id === 'nsortSel') { nf.sort = e.target.value; LS.set('lb_nsort', nf.sort); limit = 150; render(); }
+  if (e.target.id === 'ndsortSel') { ndf.sort = e.target.value; LS.set('lb_ndsort', ndf.sort); limit = 150; render(); }
 });
 function pushState() { stack.push({ tab, browsePath, narrSel, q: $('#q').value, y: scrollY }); }
 $('#backBtn').onclick = () => { const s = stack.pop(); if (!s) return; tab = s.tab; browsePath = s.browsePath; narrSel = s.narrSel; $('#q').value = s.q; render(); scrollTo(0, s.y); };

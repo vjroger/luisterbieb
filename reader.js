@@ -273,13 +273,33 @@ const Reader = (() => {
     $('#rdMode').textContent = m === 'pages' ? '📝 Tekst & voorlezen' : '📄 Pagina\'s';
   }
   let mode = 'text';
+  let curItem = null;
+  function syncReaderVote() {
+    if (!curItem) return;
+    const sc = typeof catScoreOf === 'function' ? catScoreOf(curItem) : (curItem.cscore || 0);
+    const cnt = typeof catCountOf === 'function' ? catCountOf(curItem) : (curItem.ccount || 0);
+    const nf = typeof nsfwOf === 'function' ? nsfwOf(curItem) : (curItem.nsfw || 0);
+    const el = $('#rdScore');
+    if (el) {
+      const parts = [];
+      if (sc > 0) parts.push('★ ' + sc.toFixed(2).replace('.', ',') + (cnt ? ` (${cnt >= 1000 ? (cnt / 1000).toFixed(1).replace('.0', '').replace('.', ',') + 'k' : cnt})` : ''));
+      if (nf > 0) parts.push(`🌶 ${nf}/5` + (typeof NSFW_LBL !== 'undefined' && NSFW_LBL[nf] ? ' ' + NSFW_LBL[nf] : ''));
+      if (parts.length) { el.hidden = false; el.textContent = parts.join(' · '); } else el.hidden = true;
+    }
+    const fOn = typeof isFav === 'function' && isFav(curItem.id);
+    const bOn = typeof rateOf === 'function' && rateOf(curItem.id) === -1;
+    const fb = $('#rdFav'), bb = $('#rdBad');
+    if (fb) { fb.textContent = fOn ? '♥' : '♡'; fb.classList.toggle('on', fOn); }
+    if (bb) { bb.classList.toggle('bad-on', bOn); }
+  }
   async function open(it) {
-    stop(); pdfDoc = null; book = null;
+    stop(); pdfDoc = null; book = null; curItem = it;
     if (pageObs) pageObs.disconnect();
     if (!audio.paused) audio.pause();
     R().hidden = false;
     $('#rdTitle').textContent = it.title;
     $('#rdChap').textContent = '';
+    syncReaderVote();
     if (it.kind === 'v') {
       if (!VIDEO_OK.has(it.ext)) { R().hidden = true; toast(`.${it.ext}-video's kan de iPhone niet afspelen; ik open hem in Drive.`, 4000); window.open(`https://drive.google.com/file/d/${encodeURIComponent(it.id)}/view`, '_blank'); return; }
       book = { it, chapters: [] }; setMode('video');
@@ -424,6 +444,16 @@ const Reader = (() => {
     }
   };
   $('#rdDrive').onclick = () => { if (book) window.open(`https://drive.google.com/file/d/${encodeURIComponent(book.it.id)}/view`, '_blank'); };
+  if ($('#rdFav')) $('#rdFav').onclick = () => { if (!curItem || typeof toggleFav !== 'function') return; toggleFav(curItem.id); syncReaderVote(); };
+  if ($('#rdBad')) $('#rdBad').onclick = () => {
+    if (!curItem || typeof setRate !== 'function') return;
+    const before = rateOf(curItem.id);
+    setRate(curItem.id, -1);
+    syncReaderVote();
+    if (rateOf(curItem.id) === -1) {
+      toast('Dislike: verborgen bij zoeken en shuffle.', 6000, ['Ongedaan maken', () => { S.rate[curItem.id] = { v: before, at: Date.now() }; touch(); syncReaderVote(); toast('Hersteld'); }]);
+    }
+  };
   if (synth) synth.onvoiceschanged = () => {};
   document.addEventListener('visibilitychange', () => { if (document.hidden && speaking) toast(''); });
 
