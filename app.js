@@ -193,7 +193,75 @@ const SUBJ = [
 ];
 /* korte namen voor de hoofdonderdelen (alleen in de app; de mappen op Drive blijven zoals ze zijn) */
 const TOPIC_LABEL = { '2 Better sex': 'Sexology', '4 Erotiek NL': 'NL', '6 BDSM & bondage': 'BDSM' };
+const TOPIC_ICON = { '1 Dirty talk': '👄', '2 Better sex': '🎓', '3 Erotica': '🔥', '4 Erotiek NL': '🌷', '5 GWA': '🔞', '6 BDSM & bondage': '⛓' };
 const topicLabel = t => TOPIC_LABEL[t] || t.replace(/^\d+\s+/, '');
+const topicIcon = t => TOPIC_ICON[t] || '';
+const SUBJ_ICON = {
+  'bdsm': '⛓', 'romance': '💕', 'paranormal': '🧛', 'lesbian': '👩‍❤️‍👩', 'gay': '👨‍❤️‍👨',
+  'taboo': '🫢', 'group': '🎉', 'swingers': '🍍', 'public': '👀', 'oral': '🍭',
+  'anal': '🍑', 'massage': '💆‍♀️', 'tantra': '🪷', 'dirty talk': '👄', 'dirtytalk': '👄',
+  'fantasy': '🎭', 'positions': '🤸‍♀️', 'orgasm': '💦', 'prostate': '🎯', 'stamina': '🔋',
+  'relationship': '💑', 'studies': '🔬', 'masturbation': '🫳', 'mast': '🫳', 'boss': '💼',
+  'milf': '🍷', 'cheating': '🤫', 'virgin': '🌸',
+  'f4m': '👩', 'f4a': '🧑', 'f': '🧑', 'f4f': '👭', 'ff4m': '👯‍♀️', 'fmf': '👯‍♀️',
+  'm4f': '👨', 'm4a': '🧔', 'm': '👨', 'm4m': '👨‍❤️‍👨', 'a4a': '✨',
+  'script fill': '📜', 'scriptfill': '📜', 'improv': '🎤', 'improvised': '🎤',
+  'ramblefap': '🗣️', 'ramble': '🗣️', 'narrative': '🖋️', 'oc': '🖋️',
+  'fdom': '👠', 'femdom': '👠', 'gentle fdom': '👑', 'gentle femdom': '👑',
+  'mdom': '👔', 'maledom': '👔', 'fsub': '🧎', 'msub': '🧎', 'submissive': '🧎',
+  'bondage': '🪢', 'spanking': '👋', 'gfe': '💝', 'bfe': '💝',
+  'friends to lovers': '💞', 'enemies to lovers': '💞', 'strangers to lovers': '💞',
+  'l-bombs': '💘', 'l-bomb': '💘', 'sweet': '🫂', 'gentle': '🫂', 'wholesome': '🫂', 'comfort': '🫂', 'aftercare': '🫂',
+  'kissing': '💋', 'kisses': '💋', 'asmr': '👂', 'binaural': '👂',
+  'whispers': '🌬', 'whispering': '🌬', 'breathy': '🌬',
+  'moaning': '🔊', 'moans': '🔊', 'wet sounds': '🔊', 'sfx': '🔊',
+  'whimpers': '🥺', 'whimpering': '🥺', 'needy': '🥺', 'crying': '😢', 'giggles': '🤭',
+  'blowjob': '🍌', 'bj': '🍌', 'deepthroat': '🍌', 'cock worship': '🍆',
+  'cunnilingus': '👅', 'handjob': '🤌', 'fingering': '🤌', 'vibrator': '📳',
+  'riding': '🐎', 'cowgirl': '🐎', 'joi': '🫵', 'joe': '🫵', 'cei': '🫵', 'hfo': '🤯',
+  'hypnosis': '🌀', 'hypno': '🌀', 'edging': '⏳', 'denial': '⏳',
+  'teasing': '😏', 'countdown': '⏲️', 'begging': '🙏',
+  'good boy': '🏅', 'good girl': '🏅', 'praise': '🏅',
+  'humiliation': '😈', 'degradation': '😈', 'sph': '😈',
+  'creampie': '💧', 'breeding': '💧', 'impreg': '💧',
+  'real orgasm': '🌊', 'multiple orgasms': '🌊', 'squirting': '🌊',
+  'pegging': '🔌', 'ddlg': '🧸', 'mdlb': '🧸', 'daddy': '🧸', 'mommy': '🧸',
+  'age': '🕯️', 'age gap': '🕯️', 'yandere': '🔪', 'choking': '😮‍💨', 'gagging': '😮‍💨',
+  'rape': '⚠️', 'cnc': '⚠️', 'non-con': '⚠️', 'noncon': '⚠️', 'dubcon': '⚠️',
+  'incest': '🚫', 'british accent': '🇬🇧', 'sleep': '🌙', 'sleep aid': '🌙', 'sfw': '🌙', 'short': '⚡'
+};
+const SUBJ_ICON_RE = [
+  [/british|uk accent|english accent/i, '🇬🇧'], [/australian|aussie/i, '🇦🇺'], [/irish/i, '🇮🇪'],
+  [/french/i, '🇫🇷'], [/spanish|latina|latino/i, '🇪🇸'], [/german/i, '🇩🇪'], [/italian/i, '🇮🇹'], [/southern accent/i, '🇺🇸'],
+  [/gentle\s*f(em)?dom/i, '👑'], [/f(em)?dom|mistress/i, '👠'], [/m(ale)?dom|\bmaster\b/i, '👔'], [/\b[fm]?sub\b|submiss/i, '🧎'],
+  [/script\s*fill/i, '📜'], [/ramble/i, '🗣️'], [/improv/i, '🎤'], [/asmr|binaural/i, '👂'],
+  [/whisper|breathy/i, '🌬'], [/whimper|needy/i, '🥺'], [/moan|wet sound/i, '🔊'], [/giggl/i, '🤭'], [/cry/i, '😢'],
+  [/cunnilingus|eating out|facesit/i, '👅'], [/cock worship|big cock|\bbbc\b/i, '🍆'], [/blow\s*job|\bbj\b|deep\s*throat|throat/i, '🍌'],
+  [/hand\s*job|finger/i, '🤌'], [/vibrator|dildo|\btoys?\b/i, '📳'], [/pegging|strap-?on/i, '🔌'], [/prostat/i, '🎯'],
+  [/creampie|breed|impreg|cum inside/i, '💧'], [/squirt|real orgasm|multiple orgasm/i, '🌊'], [/orgasm|climax/i, '💦'],
+  [/edging|denial|ruined/i, '⏳'], [/teas/i, '😏'], [/countdown/i, '⏲️'], [/\bhfo\b/i, '🤯'], [/\b(joi|joe|cei)\b/i, '🫵'],
+  [/hypno|trance|mind control/i, '🌀'], [/begging|plead/i, '🙏'], [/good (boy|girl)|praise/i, '🏅'],
+  [/humiliat|degrad|\bsph\b/i, '😈'], [/bondage|rope|restrain/i, '🪢'], [/spank/i, '👋'], [/chok|gag|breath\s*play/i, '😮‍💨'],
+  [/rape|\bcnc\b|non-?con|dub-?con|blackmail/i, '⚠️'], [/incest|\bstep\s*(bro|sis|dad|mom|son|daughter)/i, '🚫'],
+  [/yandere/i, '🔪'], [/ddlg|mdlb|daddy|mommy|caregiver/i, '🧸'], [/\bage\b|older/i, '🕯️'],
+  [/\b(gfe|bfe)\b/i, '💝'], [/to lovers/i, '💞'], [/l-?bomb|love you/i, '💘'], [/kiss/i, '💋'],
+  [/sweet|wholesome|comfort|aftercare|cuddle|gentle/i, '🫂'], [/sleep|\bsfw\b/i, '🌙'],
+  [/vampir|monster|demon|werewolf|shifter|alien|ghost|succubus|incubus|\bfae\b/i, '🧛'],
+  [/swing|hotwife|cuck|sharing/i, '🍍'], [/threesome|foursome|orgy|gangbang|group/i, '🎉'],
+  [/public|voyeur|exhibition/i, '👀'], [/cheat|affair/i, '🤫'], [/virgin|first time/i, '🌸'],
+  [/riding|cowgirl/i, '🐎'], [/massage/i, '💆‍♀️'], [/tantra/i, '🪷'], [/dirty\s*talk/i, '👄'],
+  [/anal\b/i, '🍑'], [/oral\b/i, '🍭'], [/fantasy|role\s*play/i, '🎭'], [/romance|romantic/i, '💕'], [/\bshort\b/i, '⚡']
+];
+const subjIconCache = new Map();
+function subjIcon(t) {
+  const k = String(t || '').trim().toLowerCase();
+  if (!k) return '';
+  if (subjIconCache.has(k)) return subjIconCache.get(k);
+  let ic = SUBJ_ICON[k] || '';
+  if (!ic) for (const [re, em] of SUBJ_ICON_RE) if (re.test(k)) { ic = em; break; }
+  subjIconCache.set(k, ic);
+  return ic;
+}
 const dirLabel = f => f.parts.length === 1 ? topicLabel(f.name) : f.name;
 const GENERIC =/^(?:(?:cd|disc|disk|track|part|pt|deel|chapter|ch|hoofdstuk|episode|ep|audio|mp3|book|boek|vol|volume)\s*)?[\d\s\-_.()#]*$|^.{0,2}$/i;
 const SKIPDIR = /^(audio|books|boeken|video|mp3|m4b|cd ?\d+|disc ?\d+)$/i;
@@ -206,6 +274,12 @@ function folderLabel(f) {
 // submappen van Better sex als één woord
 const LAST = new Set(['Romance', 'Tantra']);  // minder belangrijk: achteraan in de rij
 const SEXO = { 'Anal': 'Anal', 'Games, fantasy & roleplay': 'Fantasy', 'Massage': 'Massage', 'Oral': 'Oral', 'Orgasm, G-spot & ejaculation': 'Orgasm', 'Positions & Kama Sutra': 'Positions', 'Prostate & pegging': 'Prostate', 'Relationship, communication & general': 'Relationship', 'Stamina & erection': 'Stamina', 'Tantra & taoism': 'Tantra' };
+function folderIcon(f) {
+  if (!f || !f.p) return '📁';
+  if (f.parts.length === 1) return topicIcon(f.name) || '📁';
+  if (f.parts.length === 2 && f.parts[0] === '2 Better sex') return subjIcon(SEXO[f.name] || f.name) || '📁';
+  return subjIcon(f.name) || '📁';
+}
 function addSubjectTags(tags, P, title) {
   const have = new Set(tags.map(t => t.toLowerCase()));
   const add = t => { if (!have.has(t.toLowerCase())) { have.add(t.toLowerCase()); tags.push(t); } };
@@ -301,6 +375,7 @@ function buildModel(idx) {
   (function tot(f) { f.total = f.items.length; for (const c of f.children) f.total += tot(c); return f.total; })(byPath.get(''));
   topTags = [...tagCount.entries()].filter(([, c]) => c >= 25).sort((a, b) => b[1] - a[1]).slice(0, 60).map(([t]) => t);
   topics = byPath.get('').children.map(f => f.name);
+  if (!filtSeeded) { filt.topics = defaultSearchTopics(); filtSeeded = true; }
   itemById = new Map(items.map(i => [i.id, i]));
   hasDur = items.some(i => i.dur > 0);
 }
@@ -371,6 +446,7 @@ function makeGroup(key, title, f, list) {
 const openGroups = new Set();
 let showBadList = false;
 function grouping() { return LS.get('lb_group', true); }
+function iconTags() { return LS.get('lb_icontags', true); }
 function groupResume(g) {
   return g.items.find(x => S.pos[x.id] && !S.pos[x.id].done) || g.items.find(x => !(S.pos[x.id] || {}).done) || g.items[0];
 }
@@ -392,11 +468,14 @@ function groupRow(g) {
   const sub = [catBadge(g.cscore), nsfwBadge(g.nsfw), rateBadge(k), '☰ ' + g.items.length, g.dur ? '⏱ ' + fmtDur(g.dur) : fmtMB(g.size), heard ? `✓ ${heard}/${g.items.length}` : ''];
   const narr = g.narr && tab !== 'narr' ? `<span class="who" data-narr="${esc(g.narr)}">🎙 ${esc(g.narr)}</span>` : '';
   const cur = player.item && player.item.g === g;
-  let h = `<li data-grp="${esc(g.key)}" class="grp r2${cur ? ' cur' : ''}${rateOf(k) === -1 ? ' bad' : ''}">${icon(open ? '📖' : '📚', g.cover)}<div class="tx"><b>${esc(g.title)} <span class="caret">${open ? '▾' : '▸'}</span></b></div>` +
+  const gTags = [];
+  for (const x of g.items) { for (const t of x.tags) if (!gTags.includes(t)) { gTags.push(t); if (gTags.length >= 10) break; } if (gTags.length >= 10) break; }
+  const tBdg = thumbTypeBadge(g.f.parts[0], 'a');
+  let h = `<li data-grp="${esc(g.key)}" class="grp r2${cur ? ' cur' : ''}${rateOf(k) === -1 ? ' bad' : ''}">${icon(open ? '📖' : '📚', g.cover, tBdg)}<div class="tx"><b>${esc(g.title)} <span class="caret">${open ? '▾' : '▸'}</span></b></div>` +
     `<div class="btns">${tab === 'recent' ? `<button class="fav" data-unrecentg="${esc(g.key)}" title="Remove from list">✕</button>` : ''}` +
     `<button class="fav ${isFav(k) ? 'on' : ''}" data-fav="${esc(k)}">${isFav(k) ? '♥' : '♡'}</button>` +
     `<button class="fav" data-playgrp="${esc(g.key)}" title="Play">▶︎</button></div>` +
-    `<div class="meta">${metaLine(g.author, g.narr, narr, sub)}` +
+    `<div class="meta">${metaLine(g.author, g.narr, narr, sub, gTags)}` +
     (gp > 0 && gp < 1 ? `<div class="prog"><div style="width:${(gp * 100).toFixed(1)}%"></div></div>` : '') + `</div></li>`;
   if (open) h += `<li data-part="1" class="subctl"><button class="shuf" data-shufgrp="${esc(g.key)}">🔀 Shuffle chapters</button>` +
     `<span class="rate-sm">${voteHTML(k, g.cscore, g.ccount, '', g.nsfw)}</span></li>` + g.items.map(it => itemRow(it).replace('<li ', '<li data-part="1" ')).join('');
@@ -613,12 +692,17 @@ function prevTrack() { if (audio.currentTime > 10 || player.qi <= 0) { audio.cur
 function nextTrack() { const nx = nextInQueue(); if (nx) play(nx, player.queue, true); else toast('No next track'); }
 
 /* ---------------- weergave ---------------- */
-let tab = 'search', browsePath = '', narrSel = null, limit = 150, openDrop = null, subjQuery = '';
+let tab = 'search', browsePath = '', narrSel = null, limit = 150, openDrop = null, subjQuery = '', filtSeeded = false;
+const EXCLUDE_DEF_TOPICS = new Set(['4 Erotiek NL', '5 GWA']);
+function defaultSearchTopics() {
+  const base = topics.length ? topics : ['1 Dirty talk', '2 Better sex', '3 Erotica', '6 BDSM & bondage'];
+  return new Set(base.filter(t => !EXCLUDE_DEF_TOPICS.has(t)));
+}
 const normSort = (v, fb) => v === 'score' ? 'cscore' : (v || fb);
-function makeItemFilt(sortKey, defSort, allKinds = false) {
+function makeItemFilt(sortKey, defSort, defSearch = false) {
   return {
-    topics: new Set(),
-    kinds: new Set(allKinds ? ['a', 'b', 'v'] : ['a']),
+    topics: defSearch ? defaultSearchTopics() : new Set(),
+    kinds: new Set(defSearch ? ['a'] : []),
     tags: new Set(),
     durs: new Set(),
     minScore: 0,
@@ -626,13 +710,15 @@ function makeItemFilt(sortKey, defSort, allKinds = false) {
     likes: new Set(),
     nsfw: new Set(),
     sort: normSort(LS.get(sortKey, defSort), defSort),
-    allKinds
+    defSearch
   };
 }
-const filt = makeItemFilt('lb_sort', 'rel', false);
-const ndf = makeItemFilt('lb_ndsort', 'cscore', true);
+const filt = makeItemFilt('lb_sort2', 'cscore', true);
+const ndf = makeItemFilt('lb_ndsort', 'cscore', false);
+const recFilt = makeItemFilt('lb_rsort', 'recent', false);
 const nf = { sort: normSort(LS.get('lb_nsort', 'count'), 'count'), likes: new Set(), nsfw: new Set(), minScore: 0, maxScore: 5, min: 0 };
 const KINDS = [['a', '🎧 Audio'], ['b', '📖 Books'], ['v', '🎬 Video']];
+const KIND_ICON = { a: '🎧', b: '📖', v: '🎬' };
 const DURS = [
   ['d10', '≤ 10 min', 0, 600],
   ['d20', '10–20 min', 600, 1200],
@@ -655,6 +741,7 @@ const SORTS = [
   ['year', 'Newest']
 ];
 const BSORTS = SORTS.slice(1);
+const RSORTS = [['recent', 'Most recent'], ...BSORTS];
 let browseSort = normSort(LS.get('lb_bsort', 'az'), 'az');
 const NSORTS = [
   ['count', 'Most stories'],
@@ -674,7 +761,8 @@ function sortSelect(id, opts, cur) { return `<select id="${id}" class="sel">${op
 function sortItemsBy(arr, s, relFn) {
   const D = it => durOf(it) || (s === 'short' ? 1e9 : -1);
   const Y = it => parseInt(it.year || (it.g && it.g.year) || 0, 10) || 0;
-  if (s === 'az') arr.sort((a, b) => coll.compare(a.title, b.title));
+  if (s === 'recent') arr.sort((a, b) => ((S.pos[b.id] && S.pos[b.id].at) || 0) - ((S.pos[a.id] && S.pos[a.id].at) || 0));
+  else if (s === 'az') arr.sort((a, b) => coll.compare(a.title, b.title));
   else if (s === 'short') arr.sort((a, b) => D(a) - D(b) || coll.compare(a.title, b.title));
   else if (s === 'long') arr.sort((a, b) => D(b) - D(a) || coll.compare(a.title, b.title));
   else if (s === 'cscore') arr.sort((a, b) => catScoreOf(b) - catScoreOf(a) || catCountOf(b) - catCountOf(a) || coll.compare(a.title, b.title));
@@ -692,9 +780,28 @@ const stack = [];
 
 function progOf(it) { const p = S.pos[it.id]; if (!p || !p.d) return null; return p.done ? 1 : p.t / p.d; }
 let coverURL = id => 'thumb/' + id;
-function icon(ic, cover) {
-  if (!cover) return `<span class="ic">${ic}</span>`;
-  return `<span class="ic hc">${ic}<img loading="lazy" decoding="async" alt="" src="${coverURL(cover)}" onerror="this.remove()"></span>`;
+function multiTypeState() {
+  if (tab === 'browse') {
+    if (!browsePath) return { multiCat: false, multiKind: false };
+    const f = byPath.get(browsePath);
+    const ks = new Set();
+    if (f) for (const it of f.items) { ks.add(it.kind); if (ks.size > 1) break; }
+    return { multiCat: false, multiKind: ks.size > 1 };
+  }
+  if (tab === 'fav') return { multiCat: true, multiKind: true };
+  const F = activeItemFilt();
+  return { multiCat: F.topics.size !== 1, multiKind: F.kinds.size !== 1 };
+}
+function thumbTypeBadge(topPart, kind) {
+  const { multiCat, multiKind } = multiTypeState();
+  if (multiCat) return topicIcon(topPart);
+  if (multiKind) return KIND_ICON[kind] || '🎧';
+  return '';
+}
+function icon(ic, cover, badge = '') {
+  const b = badge ? `<i class="tbdg">${badge}</i>` : '';
+  if (!cover) return `<span class="ic">${ic}${b}</span>`;
+  return `<span class="ic hc">${ic}<img loading="lazy" decoding="async" alt="" src="${coverURL(cover)}" onerror="this.remove()">${b}</span>`;
 }
 function itemRow(it) {
   const pr = progOf(it);
@@ -707,11 +814,12 @@ function itemRow(it) {
   const narr = it.narr && tab !== 'narr' ? `<span class="who" data-narr="${esc(it.narr)}">🎙 ${esc(it.narr)}${isFav(nk) ? ' ♥' : ''}${rateOf(nk) === -1 ? ' 👎' : ''}</span>` : '';
   const cov = inGrp ? '' : it.cover;
   const author = inGrp ? '' : it.author;
-  return `<li data-it="${it.n}" class="r2${player.item === it ? ' cur' : ''}${isBagger(it) ? ' bad' : ''}">${icon(ic, cov)}<div class="tx"><b>${esc(it.title)}</b></div>` +
+  const tBdg = inGrp ? '' : thumbTypeBadge(it.f.parts[0], it.kind);
+  return `<li data-it="${it.n}" class="r2${player.item === it ? ' cur' : ''}${isBagger(it) ? ' bad' : ''}">${icon(ic, cov, tBdg)}<div class="tx"><b>${esc(it.title)}</b></div>` +
     `<div class="btns">${tab === 'recent' ? `<button class="fav" data-unrecent="${esc(it.id)}" title="Remove from list">✕</button>` : ''}` +
     `<button class="fav ${isFav(it.id) ? 'on' : ''}" data-fav="${esc(it.id)}">${isFav(it.id) ? '♥' : '♡'}</button>` +
     (it.kind === 'a' ? `<button class="fav" data-it="${it.n}" title="Play">▶︎</button>` : it.kind === 'b' ? `<button class="fav" data-it="${it.n}" title="Read / read aloud">🗣</button>` : `<button class="fav" data-it="${it.n}" title="Video">▶︎</button>`) +
-    `</div><div class="meta">${metaLine(author, it.narr, narr, sub, it.tags.slice(0, 8))}` +
+    `</div><div class="meta">${metaLine(author, it.narr, narr, sub, inGrp ? [] : it.tags.slice(0, 12))}` +
     (pr > 0 && pr < 1 ? `<div class="prog"><div style="width:${(pr * 100).toFixed(1)}%"></div></div>` : '') + `</div></li>`;
 }
 function metaLine(author, narrName, narrHTML, facts = [], tags = []) {
@@ -727,12 +835,26 @@ function metaLine(author, narrName, narrHTML, facts = [], tags = []) {
   if (author && fold(author) !== fold(narrName || '')) p.push(`<span class="pc"><span class="by">${esc(author)}</span></span>`);
   if (narrHTML) p.push(`<span class="pc">${narrHTML}</span>`);
   const seen = new Set();
-  for (const t of tags) { const k = fold(t).replace(/[^a-z0-9+]/g, ''); if (k.length < 2 || seen.has(k)) continue; seen.add(k); p.push(`<span class="pc">${esc(t)}</span>`); }
+  if (iconTags()) {
+    const byIc = new Map(), plain = [];
+    for (const t of tags) {
+      const k = fold(t).replace(/[^a-z0-9+]/g, '');
+      if (k.length < 2 || seen.has(k)) continue;
+      seen.add(k);
+      const ic = subjIcon(t);
+      if (ic) byIc.set(ic, byIc.has(ic) ? byIc.get(ic) + ', ' + t : t);
+      else plain.push(t);
+    }
+    for (const [ic, lbl] of byIc) p.push(`<span class="pc ic-only" title="${esc(lbl)}">${ic}</span>`);
+    for (const t of plain) p.push(`<span class="pc">${esc(t)}</span>`);
+  } else {
+    for (const t of tags) { const k = fold(t).replace(/[^a-z0-9+]/g, ''); if (k.length < 2 || seen.has(k)) continue; seen.add(k); const ic = subjIcon(t); p.push(`<span class="pc">${esc((ic ? ic + ' ' : '') + t)}</span>`); }
+  }
   return p.length ? `<div class="pcs">${p.join('')}</div>` : '';
 }
 function folderRow(f) {
   const k = 'F:' + f.p;
-  return `<li data-folder="${esc(f.p)}"><span class="ic">📁</span><div class="tx"><b>${esc(dirLabel(f))}</b><small>${f.total === 1 ? '1 item' : f.total.toLocaleString('en-US') + ' items'}</small></div>` +
+  return `<li data-folder="${esc(f.p)}"><span class="ic">${folderIcon(f)}</span><div class="tx"><b>${esc(dirLabel(f))}</b><small>${f.total === 1 ? '1 item' : f.total.toLocaleString('en-US') + ' items'}</small></div>` +
     `<button class="fav ${isFav(k) ? 'on' : ''}" data-fav="${esc(k)}">${isFav(k) ? '♥' : '♡'}</button></li>`;
 }
 function narrRow(n, c) {
@@ -830,13 +952,12 @@ function listHTML(arr, rowFn, more) {
 }
 
 /* ---------------- 1-row 5-dropdown filter bar ---------------- */
-function activeItemFilt() { return tab === 'narr' && narrSel ? ndf : filt; }
-function nonDefaultKinds(F) { return F.allKinds ? (F.kinds.size > 0 && F.kinds.size < 3) : !(F.kinds.size === 1 && F.kinds.has('a')); }
+function activeItemFilt() { return tab === 'recent' ? recFilt : (tab === 'narr' && narrSel ? ndf : filt); }
 function hasAnyItemFilter(F, q) {
-  return !!(q || F.topics.size || nonDefaultKinds(F) || F.tags.size || F.durs.size || F.minScore > 0 || F.maxScore < 5 || F.likes.size || F.nsfw.size);
+  return !!(q || F.topics.size || F.kinds.size || F.tags.size || F.durs.size || F.minScore > 0 || F.maxScore < 5 || F.likes.size || F.nsfw.size);
 }
 function resetOneDrop(F, which) {
-  if (which === 'type') { F.topics.clear(); F.kinds = new Set(F.allKinds ? ['a', 'b', 'v'] : ['a']); }
+  if (which === 'type') { F.topics.clear(); F.kinds.clear(); }
   else if (which === 'subject') { F.tags.clear(); subjQuery = ''; }
   else if (which === 'duration') F.durs.clear();
   else if (which === 'score') { F.minScore = 0; F.maxScore = 5; }
@@ -844,12 +965,14 @@ function resetOneDrop(F, which) {
 }
 function resetAllItemFilt(F) { ['type', 'subject', 'duration', 'score', 'rating'].forEach(w => resetOneDrop(F, w)); }
 
-function filterItems(baseArr, F, q, inNarr = false) {
+function filterItems(baseArr, F, q, mode = 'search') {
+  const inNarr = mode === true || mode === 'narr', inRec = mode === 'recent';
   const toks = q ? fold(q).split(/\s+/).filter(Boolean) : [];
   const tagKeys = [...F.tags];
   const wantLike = F.likes.has('like'), wantDislike = F.likes.has('dislike');
-  const hideBad = hideBagger() && !wantDislike;
+  const hideBad = !inRec && hideBagger() && !wantDislike;
   const activeKinds = F.kinds.size > 0 && F.kinds.size < 3 ? F.kinds : null;
+  const activeTopics = F.topics.size > 0 && (!topics.length || F.topics.size < topics.length) ? F.topics : null;
   const durRanges = F.durs.size ? DURS.filter(d => F.durs.has(d[0])) : null;
   const scActive = F.minScore > 0 || F.maxScore < 5;
   const res = [];
@@ -872,7 +995,7 @@ function filterItems(baseArr, F, q, inNarr = false) {
       const d = durOf(it);
       if (!durRanges.some(r => d > r[2] && d <= r[3])) continue;
     }
-    if (F.topics.size && !F.topics.has(it.f.parts[0])) continue;
+    if (activeTopics && !activeTopics.has(it.f.parts[0])) continue;
     if (tagKeys.length) {
       const matchTag = t => it.tags.some(x => x.toLowerCase() === t);
       if (!(F.tagAll ? tagKeys.every(matchTag) : tagKeys.some(matchTag))) continue;
@@ -885,12 +1008,24 @@ function filterItems(baseArr, F, q, inNarr = false) {
   return sortItemsBy(res, F.sort, rel);
 }
 
-function matchItems(q) { return filterItems(items, filt, q, false); }
+function matchItems(q) { return filterItems(items, filt, q, 'search'); }
+
+function recentRawLists() {
+  const vis = Object.entries(S.pos).filter(([, p]) => !p.hidden);
+  const openRaw = vis.filter(([, p]) => !p.done).sort((a, b) => b[1].at - a[1].at).map(([id]) => itemById.get(id)).filter(Boolean).slice(0, 100);
+  const doneRaw = vis.filter(([, p]) => p.done).sort((a, b) => b[1].at - a[1].at).map(([id]) => itemById.get(id)).filter(Boolean).slice(0, 50);
+  return { openRaw, doneRaw, allRaw: [...new Set([...openRaw, ...doneRaw])] };
+}
+
+function evalActivePool(F) {
+  if (tab === 'recent') return filterItems(recentRawLists().allRaw, F, '', 'recent');
+  if (tab === 'narr' && narrSel) return filterItems(items.filter(i => i.narr === narrSel), F, '', 'narr');
+  return filterItems(items, F, $('#q').value.trim(), 'search');
+}
 
 function subjectPoolFor(F, res) {
   if (!F.tags.size || F.tagAll) return res;
-  const noTags = { ...F, tags: new Set() };
-  return tab === 'narr' && narrSel ? filterItems(items.filter(i => i.narr === narrSel), noTags, '', true) : filterItems(items, noTags, $('#q').value.trim(), false);
+  return evalActivePool({ ...F, tags: new Set() });
 }
 
 function subjectOptions(pool, F) {
@@ -908,8 +1043,9 @@ function subjectButtonsHTML(res, F) {
   const avail = subjectOptions(pool, F);
   const sq = fold(subjQuery.trim());
   const sel = [...F.tags].filter(t => !sq || fold(tagName(t)).includes(sq));
-  const h = sel.map(t => `<button class="ftog on" data-ftag="${esc(t)}">✓ ${esc(tagName(t))}</button>`).join('') +
-    avail.map(([t, c]) => `<button class="ftog" data-ftag="${esc(t)}">${esc(tagName(t))} <span class="cnt">${c.toLocaleString('en-US')}</span></button>`).join('');
+  const lbl = t => { const ic = subjIcon(t); return (ic ? ic + ' ' : '') + tagName(t); };
+  const h = sel.map(t => `<button class="ftog on" data-ftag="${esc(t)}">✓ ${esc(lbl(t))}</button>`).join('') +
+    avail.map(([t, c]) => `<button class="ftog" data-ftag="${esc(t)}">${esc(lbl(t))} <span class="cnt">${c.toLocaleString('en-US')}</span></button>`).join('');
   return h || '<span class="small">No matching subjects.</span>';
 }
 
@@ -928,7 +1064,7 @@ function scoreBadgeText(minS, maxS) {
 }
 
 function filterBarHTML(F, res) {
-  const typeCnt = F.topics.size + (nonDefaultKinds(F) ? (F.kinds.size || 3) : 0);
+  const typeCnt = F.topics.size + F.kinds.size;
   const subjCnt = F.tags.size;
   const durCnt = F.durs.size;
   const scBdg = scoreBadgeText(F.minScore, F.maxScore);
@@ -946,7 +1082,7 @@ function filterBarHTML(F, res) {
       body = `<div class="fp-sec">Format (toggles)</div><div class="fp-grid3">` +
         KINDS.map(([k, l]) => `<button class="ftog ${F.kinds.has(k) ? 'on' : ''}" data-fkind="${k}" type="button">${l}</button>`).join('') +
         `</div><div class="fp-sec">Category</div><div class="fp-grid">` +
-        topics.map(t => `<button class="ftog ${F.topics.has(t) ? 'on' : ''}" data-ftopic="${esc(t)}" type="button">${esc(topicLabel(t))}</button>`).join('') +
+        topics.map(t => `<button class="ftog ${F.topics.has(t) ? 'on' : ''}" data-ftopic="${esc(t)}" type="button">${esc((topicIcon(t) ? topicIcon(t) + ' ' : '') + topicLabel(t))}</button>`).join('') +
         `</div>`;
     } else if (openDrop === 'subject') {
       body = `<div class="fp-sec" style="display:flex;justify-content:space-between;align-items:center"><span>Subjects (multi-select)</span>` +
@@ -990,11 +1126,6 @@ function render() {
 }
 
 function searchResultsHTML(q, res) {
-  const hasFilter = hasAnyItemFilter(filt, q) || filt.sort !== 'rel';
-  if (!hasFilter) {
-    return '<p class="msg">Search by title, narrator, or tag, or choose filters above.</p>' +
-      `<div class="ctrl">${shuffleBtn('all', '🔀 Surprise me (entire library)')}</div>`;
-  }
   let h = '';
   if (q) {
     const fq = fold(q);
@@ -1023,7 +1154,7 @@ function renderBrowse() {
   const f = byPath.get(browsePath) || byPath.get('');
   const crumbs = [];
   for (let c = f; c; c = c.parent) crumbs.unshift(c);
-  let h = '<div class="crumbs">' + crumbs.map(c => `<span data-folder="${esc(c.p)}">${esc(dirLabel(c))}</span>`).join(' › ') + '</div>';
+  let h = '<div class="crumbs">' + crumbs.map(c => `<span data-folder="${esc(c.p)}">${esc((c.parts.length === 1 && topicIcon(c.name) ? topicIcon(c.name) + ' ' : '') + dirLabel(c))}</span>`).join(' › ') + '</div>';
   const aud = f.items.filter(x => x.kind === 'a');
   const asBook = c => grouping() && !c.children.length && groups.get('F|' + c.p);
   const subFolders = f.children.filter(c => !asBook(c));
@@ -1173,9 +1304,17 @@ function refreshScoreLive(isNarrList) {
   }
   const F = activeItemFilt();
   const q = $('#q').value.trim();
-  const res = tab === 'narr' && narrSel ? filterItems(items.filter(i => i.narr === narrSel), ndf, '', true) : matchItems(q);
-  lastList = res;
-  if ($('#resArea')) $('#resArea').innerHTML = tab === 'narr' && narrSel ? narrDetailResultsHTML(res) : searchResultsHTML(q, res);
+  const res = evalActivePool(F);
+  if (tab === 'recent') {
+    const { openRaw, doneRaw } = recentRawLists();
+    const openArr = filterItems(openRaw, recFilt, '', 'recent');
+    const doneArr = filterItems(doneRaw, recFilt, '', 'recent');
+    lastList = openArr.concat(doneArr);
+    if ($('#resArea')) $('#resArea').innerHTML = recentResultsHTML(openRaw, doneRaw, openArr, doneArr);
+  } else {
+    lastList = res;
+    if ($('#resArea')) $('#resArea').innerHTML = tab === 'narr' && narrSel ? narrDetailResultsHTML(res) : searchResultsHTML(q, res);
+  }
   const done = $('.fp-done'); if (done) done.textContent = `Show ${res.length.toLocaleString('en-US')} results`;
   const hint = $('#scHint');
   if (hint) hint.textContent = (F.minScore > 0 || F.maxScore < 5) ? `Showing rated items between ${F.minScore.toFixed(1)} and ${F.maxScore.toFixed(1)} ★` : '0.0 – 5.0 shows all items (set Min > 0.0 to filter)';
@@ -1212,17 +1351,29 @@ function renderFav() {
   view.innerHTML = h; lastList = is;
 }
 
-function renderRecent() {
-  const vis = Object.entries(S.pos).filter(([, p]) => !p.hidden);
-  const arr = vis.filter(([, p]) => !p.done).sort((a, b) => b[1].at - a[1].at)
-    .map(([id]) => itemById.get(id)).filter(Boolean).slice(0, 100);
-  const done = vis.filter(([, p]) => p.done).sort((a, b) => b[1].at - a[1].at)
-    .map(([id]) => itemById.get(id)).filter(Boolean).slice(0, 50);
-  let h = `<div class="hdr"><h3>Continue listening</h3>${arr.length ? '<button class="shuf" data-clearrecent="open">Clear list</button>' : ''}</div>` +
-    (arr.length ? itemsHTML(arr, 1e9) : '<p class="msg">Nothing in progress yet.</p>');
-  if (done.length) h += '<div class="hdr"><h3>Recently finished</h3><button class="shuf" data-clearrecent="done">Clear list</button></div>' + itemsHTML(done, 1e9);
+function recentResultsHTML(openRaw, doneRaw, openArr, doneArr) {
+  const canClear = hasAnyItemFilter(recFilt, '');
+  let h = `<div class="hdr"><h3>Continue listening${openArr.length ? ` <span class="small">${openArr.length.toLocaleString('en-US')}</span>` : ''}</h3>` +
+    `<div class="hbtns">${canClear ? '<button class="hdr-reset" data-fresetall="1" type="button">Reset</button>' : ''}` +
+    `${openRaw.length ? '<button class="shuf" data-clearrecent="open">Clear list</button>' : ''}` +
+    `${(openRaw.length || doneRaw.length) ? sortBtn('rsortSel', RSORTS, recFilt.sort) : ''}</div></div>` +
+    (openArr.length ? itemsHTML(openArr, 1e9) : `<p class="msg">${openRaw.length && canClear ? 'No in-progress items match this filter.' : 'Nothing in progress yet.'}</p>`);
+  if (doneArr.length || (doneRaw.length && canClear)) {
+    h += `<div class="hdr"><h3>Recently finished <span class="small">${doneArr.length.toLocaleString('en-US')}</span></h3>` +
+      `${doneRaw.length ? '<button class="shuf" data-clearrecent="done">Clear list</button>' : ''}</div>` +
+      (doneArr.length ? itemsHTML(doneArr, 1e9) : '<p class="msg">No finished items match this filter.</p>');
+  }
   h += '<p class="small">✕ only removes an item from this list. It still counts as played, so shuffle will skip it.</p>';
-  view.innerHTML = h; lastList = arr.concat(done);
+  return h;
+}
+
+function renderRecent() {
+  const { openRaw, doneRaw, allRaw } = recentRawLists();
+  const openArr = filterItems(openRaw, recFilt, '', 'recent');
+  const doneArr = filterItems(doneRaw, recFilt, '', 'recent');
+  const allRes = filterItems(allRaw, recFilt, '', 'recent');
+  view.innerHTML = filterBarHTML(recFilt, allRes) + `<div id="resArea">${recentResultsHTML(openRaw, doneRaw, openArr, doneArr)}</div>`;
+  lastList = openArr.concat(doneArr);
 }
 
 function rerenderCur() { document.querySelectorAll('ul.list li.cur').forEach(li => li.classList.remove('cur'));
@@ -1252,8 +1403,9 @@ function renderPlayer() {
   $('#plNarrFav').textContent = isFav(nk) ? '♥' : '♡'; $('#plNarrFav').classList.toggle('on', isFav(nk));
   $('#plRate').innerHTML = voteHTML(it.id, catScoreOf(it), catCountOf(it), '', nsfwOf(it));
   $('#miniSub').textContent = (player.shuffle ? '🔀 ' : '') + (it.narr || it.f.name);
-  $('#plFolder').textContent = '📁 ' + it.f.p;
-  $('#plTags').textContent = it.tags.join(' · ');
+  const fIc = topicIcon(it.f.parts[0]) || '📁';
+  $('#plFolder').textContent = fIc + ' ' + it.f.p;
+  $('#plTags').textContent = it.tags.map(t => { const ic = subjIcon(t); return (ic ? ic + ' ' : '') + t; }).join(' · ');
   $('#plSpeed').textContent = speed + '×';
   const sl = SLEEPS[sleepIdx];
   $('#plSleep').textContent = sl === 0 ? 'Sleep timer off' : sl === -1 ? 'Stop after track' : `Stop in ${Math.max(1, Math.round((player.sleepAt - Date.now()) / 60000))} min`;
@@ -1396,7 +1548,7 @@ document.addEventListener('click', e => {
   if (t.dataset.fav !== undefined) {
     e.stopPropagation(); const on = toggleFav(t.dataset.fav);
     if (!$('#player').hidden) { renderPlayer(); return; }
-    if (t.classList.contains('likebtn') || tab === 'fav' || filt.likes.size || nf.likes.size || ndf.likes.size || filt.sort === 'pscore') {
+    if (t.classList.contains('likebtn') || tab === 'fav' || filt.likes.size || nf.likes.size || ndf.likes.size || recFilt.likes.size || filt.sort === 'pscore' || recFilt.sort === 'pscore') {
       const y = scrollY; render(); scrollTo(0, y); return;
     }
     t.classList.toggle('on', on); t.textContent = t.textContent.includes('Favorite') ? (on ? '♥ Favorite' : '♡ Favorite') : (on ? '♥' : '♡');
@@ -1422,7 +1574,7 @@ document.addEventListener('input', e => {
   if (el.id === 'subjSearch') {
     subjQuery = el.value;
     const F = activeItemFilt();
-    const res = tab === 'narr' && narrSel ? filterItems(items.filter(i => i.narr === narrSel), ndf, '', true) : matchItems($('#q').value.trim());
+    const res = evalActivePool(F);
     const grid = $('#subjGrid'); if (grid) grid.innerHTML = subjectButtonsHTML(res, F);
     return;
   }
@@ -1459,10 +1611,11 @@ document.addEventListener('change', e => {
     refreshScoreLive(isNarr);
     return;
   }
-  if (el.id === 'sortSel') { filt.sort = el.value; LS.set('lb_sort', filt.sort); limit = 150; render(); }
+  if (el.id === 'sortSel') { filt.sort = el.value; LS.set('lb_sort2', filt.sort); limit = 150; render(); }
   if (el.id === 'bsortSel') { browseSort = el.value; LS.set('lb_bsort', browseSort); limit = 150; render(); }
   if (el.id === 'nsortSel') { nf.sort = el.value; LS.set('lb_nsort', nf.sort); limit = 150; render(); }
   if (el.id === 'ndsortSel') { ndf.sort = el.value; LS.set('lb_ndsort', ndf.sort); limit = 150; render(); }
+  if (el.id === 'rsortSel') { recFilt.sort = el.value; LS.set('lb_rsort', recFilt.sort); limit = 150; render(); }
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && openDrop) { openDrop = null; render(); }
@@ -1504,12 +1657,13 @@ $('#plShuf').onclick = () => {
 $('#plNarrFav').onclick =() => { if (player.item && player.item.narr) { toggleFav('N:' + player.item.narr); renderPlayer(); } };
 $('#setBad').onchange = e => { LS.set('lb_showbad', e.target.checked); render(); };
 $('#setGroup').onchange = e => { LS.set('lb_group', e.target.checked); render(); };
+$('#setIconTags').onchange = e => { LS.set('lb_icontags', e.target.checked); render(); };
 $('#plFolder').onclick =() => { if (!player.item) return; openDrop = null; $('#player').hidden = true; pushState(); tab = 'browse'; browsePath = player.item.f.p; render(); scrollTo(0, 0); };
 setInterval(() => { if (!$('#player').hidden && player.sleepAt) renderPlayer(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { savePos(true); if (dirty) sync().catch(() => {}); } });
 
 /* instellingen */
-$('#setBtn').onclick = () => { $('#settings').hidden = false; $('#setAuto').checked = LS.get('lb_auto', true); $('#setBad').checked = LS.get('lb_showbad', false); $('#setGroup').checked = grouping();
+$('#setBtn').onclick = () => { $('#settings').hidden = false; $('#setAuto').checked = LS.get('lb_auto', true); $('#setBad').checked = LS.get('lb_showbad', false); $('#setGroup').checked = grouping(); $('#setIconTags').checked = iconTags();
   $('#setSecret').value = ''; $('#setSecret').placeholder = LS.get('lb_secret') ? 'Client secret saved' : 'Client secret (optional)';
   const ex = Auth.exp();
   $('#setStatus').textContent = (Auth.token() ? `Connected, token valid until ${new Date(ex).toLocaleTimeString('en-GB')}` : 'Not connected') +
