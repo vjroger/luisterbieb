@@ -1199,7 +1199,14 @@ function filterBarHTML(F, res) {
 function render() {
   $('#backBtn').hidden = !stack.length;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  if (!items.length) return;
+  if (tab === 'play') { if (window.LBPlay) window.LBPlay.render(view); return; }
+  if (!items.length) {
+    if (!DEV && !Auth.token() && !Auth.canRefresh()) {
+      view.innerHTML = '<div class="login"><h2>Luisterbieb</h2><p class="small">Connect your Google Drive to open your library, or tap 🎲 Play below.</p><button id="loginBtn">Connect with Google</button></div>';
+      $('#loginBtn').onclick = () => Auth.login();
+    }
+    return;
+  }
   ({ search: renderSearch, browse: renderBrowse, narr: renderNarr, fav: renderFav, recent: renderRecent })[tab]();
 }
 
@@ -1788,7 +1795,59 @@ function needLoginBanner() {
 /* ---------------- opstarten ---------------- */
 let swOk = false;
 const DEV = location.hostname === 'localhost' && new URLSearchParams(location.search).has('dev');
+
+async function loadPlayDecks(force = false) {
+  if (DEV) {
+    const r = await fetch('../luisterapp-index/play_decks.json.gz');
+    if (!r.ok) throw new Error('play_decks not found');
+    return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text());
+  }
+  const cache = await caches.open('lb-data');
+  try {
+    const q = encodeURIComponent("name='play_decks.json.gz' and trashed=false");
+    const r = await api(`drive/v3/files?q=${q}&fields=files(id,modifiedTime)&pageSize=5`);
+    const files = (await r.json()).files || [];
+    if (!files.length) throw new Error('no play_decks on Drive');
+    files.sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime));
+    const key = new Request('./__pdeck/' + files[0].id + '/' + encodeURIComponent(files[0].modifiedTime));
+    let resp = !force && await cache.match(key);
+    if (!resp) {
+      const d = await api(`drive/v3/files/${files[0].id}?alt=media`);
+      const buf = await d.arrayBuffer();
+      for (const k of await cache.keys()) if (k.url.includes('/__pdeck/')) await cache.delete(k);
+      await cache.put(key, new Response(buf));
+      resp = new Response(buf);
+    }
+    return JSON.parse(await new Response(resp.body.pipeThrough(new DecompressionStream('gzip'))).text());
+  } catch (e) {
+    const old = (await cache.keys()).find(k => k.url.includes('/__pdeck/'));
+    if (old) {
+      const resp = await cache.match(old);
+      if (resp) {
+        try { return JSON.parse(await new Response(resp.body.pipeThrough(new DecompressionStream('gzip'))).text()); }
+        catch { return await resp.json(); }
+      }
+    }
+    throw e;
+  }
+}
+
+window.LBApp = {
+  loadPlayDecks,
+  hasDrive: () => !!(DEV || Auth.token() || Auth.canRefresh()),
+  openPlay() { openDrop = null; stack.length = 0; tab = 'play'; render(); },
+  openBookPage(bookId, page) {
+    const it = itemById.get(bookId);
+    if (it && window.Reader) { Reader.open(it, { page: page || 1 }); return true; }
+    if (Auth.token() || Auth.canRefresh()) { window.open(`https://drive.google.com/file/d/${encodeURIComponent(bookId)}/view`, '_blank'); return true; }
+    toast('Connect Google Drive on the main phone to open the full source eBook.', 4000);
+    return false;
+  }
+};
+
 async function start(forceIndex) {
+  const playBoot = /^#(pair|role|swipe|quiz|prof|tip)=/.test(location.hash) || !!(window.LBPlay && window.LBPlay.checkBootHash && window.LBPlay.checkBootHash());
+  if (playBoot) tab = 'play';
   if (DEV) { // alleen lokaal testen van de weergave: index van schijf, geen Drive
     const r = await fetch('../luisterapp-index/' + (new URLSearchParams(location.search).get('idx') || CFG.indexName));
     buildModel(JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()));
@@ -1796,17 +1855,18 @@ async function start(forceIndex) {
   }
   if (!CFG.clientId) { view.innerHTML = '<p class="msg">Not configured: set clientId in config.js.</p>'; return; }
   if (!Auth.token() && !Auth.canRefresh()) {
-    view.innerHTML = '<div class="login"><h2>Luisterbieb</h2><p class="small">Connect your Google Drive to open your library.</p><button id="loginBtn">Connect with Google</button></div>';
+    if (playBoot || LS.get('lb_play_pair')) { tab = 'play'; render(); return; }
+    view.innerHTML = '<div class="login"><h2>Luisterbieb</h2><p class="small">Connect your Google Drive to open your library, or tap 🎲 Play below.</p><button id="loginBtn">Connect with Google</button></div>';
     $('#loginBtn').onclick = () => Auth.login();
     return;
   }
-  view.innerHTML = '<p class="msg">Loading library…</p>';
+  if (tab === 'play') render(); else view.innerHTML = '<p class="msg">Loading library…</p>';
   try {
     const idx = await loadIndex(forceIndex);
     buildModel(idx);
   } catch (e) {
     if (e instanceof NeedLogin) { LS.del('lb_at'); return start(); }
-    view.innerHTML = `<p class="msg">Could not load index.<br><span class="small">${esc(e.message || e)}</span></p>`;
+    if (tab !== 'play') view.innerHTML = `<p class="msg">Could not load index.<br><span class="small">${esc(e.message || e)}</span></p>`;
     return;
   }
   sync().then(() => { if (tab === 'fav' || tab === 'recent') render(); }).catch(e => console.warn('sync', e));

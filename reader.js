@@ -294,7 +294,7 @@ const Reader = (() => {
     if (fb) { fb.textContent = fOn ? '♥' : '♡'; fb.classList.toggle('on', fOn); }
     if (bb) { bb.classList.toggle('bad-on', bOn); }
   }
-  async function open(it) {
+  async function open(it, opts) {
     stop(); pdfDoc = null; book = null; curItem = it;
     if (pageObs) pageObs.disconnect();
     if (!audio.paused) audio.pause();
@@ -321,10 +321,17 @@ const Reader = (() => {
       const chapters = await load(it);
       book = { it, chapters };
       const p = S.pos[it.id] || {};
-      if (!chapters.length && pdfDoc) { setMode('pages'); await renderPages(p.page || 1); toast('This PDF has no extractable text for read-aloud. Showing pages instead.', 5000); return; }
+      const wantPg = opts && opts.page ? Math.max(1, +opts.page) : 0;
+      if (!chapters.length && pdfDoc) { setMode('pages'); await renderPages(wantPg || p.page || 1); toast('This PDF has no extractable text for read-aloud. Showing pages instead.', 5000); return; }
       if (!chapters.length) throw new Error('No readable text found in this book.');
-      if (pdfDoc && LS.get('lb_pdfmode', 'pages') === 'pages') { setMode('pages'); await renderPages(p.page || 1); return; }
-      ci = Math.min(p.ch || 0, chapters.length - 1); pi = p.para || 0;
+      if (pdfDoc && (wantPg || LS.get('lb_pdfmode', 'pages') === 'pages')) { setMode('pages'); await renderPages(wantPg || p.page || 1); return; }
+      if (wantPg) {
+        const hit = chapters.findIndex(c => c.title === 'Page ' + wantPg);
+        ci = hit >= 0 ? hit : Math.min(wantPg - 1, chapters.length - 1);
+        pi = 0;
+      } else {
+        ci = Math.min(p.ch || 0, chapters.length - 1); pi = p.para || 0;
+      }
       S.pos[it.id] = { ...p, t: p.t || 0, d: chapters.length, ch: ci, para: pi, at: Date.now(), book: 1 }; touch();
       setMode('text');
       renderChapter(true);
