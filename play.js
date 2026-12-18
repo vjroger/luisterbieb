@@ -16,6 +16,7 @@
 window.LBPlay = (() => {
   const LIMITS = [
     ['anal', '🍑', 'Anal play'],
+    ['pegging', '🔌', 'Pegging & strap-on'],
     ['oral', '🍭', 'Oral & deepthroat'],
     ['bondage', '🪢', 'Bondage & restraints'],
     ['blindfold', '🙈', 'Blindfold & sensory'],
@@ -54,96 +55,122 @@ window.LBPlay = (() => {
 
   /* ---------- Built-in instant fallback starter deck (works offline & before Drive loads) ---------- */
   const FALLBACK_DECK = {
-    version: 3,
+    version: 5,
     positions: [
-      { id: 'fb_p1', kind: 'position', title: 'Melting Lotus', text: 'Sit facing each other with legs wrapped around each other’s waist, arms around shoulders, moving in slow hip circles with unbroken eye contact and whispered breathing.', nsfw: 2, limits: [], bookTitle: '100 Hot Sex Positions', page: 18 },
-      { id: 'fb_p2', kind: 'position', title: 'Elevated Velvet Arch', text: 'Place a firm pillow beneath the hips to tilt the pelvis upward for deep anterior G-spot pressure while keeping hands intertwined above the pillow.', nsfw: 3, limits: [], bookTitle: '100 Hot Sex Positions', page: 24 },
-      { id: 'fb_p3', kind: 'position', title: 'Slow Spoon Whisper', text: 'Lie on your sides curved tightly together from behind, keeping the tempo unhurried while one hand wanders freely and every breath lands right against their neck.', nsfw: 2, limits: [], bookTitle: '100 Hot Sex Positions', page: 34 },
-      { id: 'fb_p4', kind: 'position', title: 'Edge-of-Bed Throne', text: 'One partner sits or stands at the edge of the bed while the other leans back supported on elbows, giving full visual view and effortless rhythm changes.', nsfw: 3, limits: [], bookTitle: '100 Hot Sex Positions', page: 46 }
+      { id: 'fb_p1', kind: 'position', title: 'The Stocking Filler: Thigh-Highs & Stilettos On', text: 'She wears only lace thigh-high stockings, garter straps, and stiletto heels—nothing comes off. Hook her stiletto-clad ankles high over your shoulders (or bind her wrists with a spare nylon stocking) for ultra-deep penetration.', nsfw: 4, limits: ['bondage'], bookId: '1w2ynGovscD8P-CkJLnMsCKKUvONJWVxg', bookTitle: 'The Little Bit Naughty Book of Wild Sex Positions', page: 21 },
+      { id: 'fb_p2', kind: 'position', title: 'Bound Over-the-Ottoman Arch', text: 'Drape the submissive torso-down across a padded ottoman or bed edge so hips and buttocks are presented high. Restrain wrists forward while alternating warm spanks, lubed rimming/plug teasing, and deep rear entry.', nsfw: 4, limits: ['bondage', 'domsub', 'impact', 'anal'], bookId: '1XFd8suedMPseEi4V1WhqGd_j2D5Y24wK', bookTitle: '50 Ways to Play: BDSM for Nice People', page: 19 },
+      { id: 'fb_p3', kind: 'position', title: 'Double-Fullness Vibe + Backdoor Spoon', text: 'Lie in tight side-by-side spooning with top leg lifted: slide a well-lubed slim vibrating butt plug (or your shaft) slowly into the ass while pressing a wand vibrator steadily against the clit/perineum.', nsfw: 5, limits: ['anal', 'toys'], bookId: '1glWtcCUjPDUFjOYhXoi4nrDBK0GkNlWU', bookTitle: 'Tickle My Tush: Mild-to-Wild Analplay', page: 114 },
+      { id: 'fb_p4', kind: 'position', title: 'Kitchen Counter / Dining Table Edge Mount', text: 'Lift her straight onto the cool kitchen counter or dining table edge at standing hip height in a hiked-up short skirt (zero panties)—lean her back on her palms or bend her forward across the counter for fierce non-bedroom angles.', nsfw: 4, limits: [], bookId: '1w2ynGovscD8P-CkJLnMsCKKUvONJWVxg', bookTitle: 'The Little Bit Naughty Book of Wild Sex Positions', page: 72 },
+      { id: 'fb_p5', kind: 'position', title: 'Shibari: Overhead Single-Column Wrist Tie', text: 'Wrap three smooth wraps around both wrists (leaving two fingers of circulation room) and anchor the line to the headboard so your partner lies arched, exposed, and helpless while you tease.', nsfw: 4, limits: ['bondage', 'domsub', 'edging'], bookId: '1vtvubZdu7cOCbL301D-BnS0RaiJV1NT8', bookTitle: 'One Rope, Two Knots & Three Ties (Shibari)', page: 11 },
+      { id: 'fb_p6', kind: 'position', title: 'Elevated Velvet Arch', text: 'Place a firm pillow beneath the hips to tilt the pelvis upward for deep anterior G-spot pressure while keeping hands pinned above the pillow.', nsfw: 3, limits: [], bookId: '148VtQGDFg8nTCvhiz6CLSzCDkpll07hQ', bookTitle: '100 Hot Sex Positions', page: 24 }
     ],
     dares: [
-      { id: 'fb_d1', kind: 'dare', title: 'Kiss Everywhere Except Lips', text: 'Partner A: For 3 full minutes, kiss jaw, neck, collarbones, and inner wrists without touching their mouth.\nPartner B: Guide them only with sighs—no grabbing with your hands!', nsfw: 1, limits: [] },
-      { id: 'fb_d2', kind: 'dare', title: 'Three-Minute Sensory Guess', text: 'Partner A: Have your partner close their eyes and trace three different textures (fingertips, lips, warm breath) across their skin.\nPartner B: Whisper which touch sends the strongest shiver.', nsfw: 2, limits: ['blindfold'] },
-      { id: 'fb_d3', kind: 'dare', title: 'Slow Strip Trade', text: 'Take turns removing one piece of your partner’s clothing as slowly as possible—each piece comes with a 30-second kiss right where the fabric came off.', nsfw: 2, limits: [] },
-      { id: 'fb_d4', kind: 'dare', title: 'Five-Minute Tempo Rule', text: 'Set a 5-minute timer where neither of you is allowed to speed up past half-tempo, no matter how badly you want more.', nsfw: 3, limits: ['edging'] }
+      { id: 'fb_d1', kind: 'dare', title: '10-Count Over-the-Knee Spanking', text: 'Drape the submissive bare-bottomed across your lap. Deliver 10 deliberate open-palm spanks across the fleshy lower cheeks—rubbing warm figure-8 circles between smacks while they count "One, thank you…" aloud.', nsfw: 4, limits: ['impact', 'domsub'], bookId: '1SqxxrBF9iC75OyLXISBYY4GpGStPOcNd', bookTitle: 'The Adult Spanking and Discipline Handbook', page: 9 },
+      { id: 'fb_d2', kind: 'dare', title: 'Crotchless Lace / Sheer Fishnet Fuck-Through', text: 'She slips into a crotchless lace teddy or sheer fishnet bodysuit with high heels. Tonight’s rule: not a single strap comes off—lick, plug, and fuck straight through the open crotch while the tight mesh stays on.', nsfw: 5, limits: [], bookId: '13bNQgY-9aRTOhPLB8H_kRNW1Nua1wYCb', bookTitle: 'Sex Games Bible', page: 52 },
+      { id: 'fb_d3', kind: 'dare', title: 'Plugged & Edged Countdown', text: 'Warm a lubricated butt plug and ease it smoothly inside while kissing their neck. Once seated, bring them right to the brink of orgasm three times via oral or vibe—pulling back each time while the plug stays locked inside.', nsfw: 5, limits: ['anal', 'toys', 'edging'], bookId: '1glWtcCUjPDUFjOYhXoi4nrDBK0GkNlWU', bookTitle: 'Tickle My Tush: Mild-to-Wild Analplay', page: 93 },
+      { id: 'fb_d4', kind: 'dare', title: 'Fogged-Up Parked Car Backseat After Dark', text: 'Drive to a dark secluded lane or empty top parking deck at night. She wears a coat over a micro-skirt with zero panties; climb into the backseat and straddle or bend across the seat until every window fogs up.', nsfw: 4, limits: ['public'], bookId: '13bNQgY-9aRTOhPLB8H_kRNW1Nua1wYCb', bookTitle: 'Sex Games Bible', page: 222 },
+      { id: 'fb_d5', kind: 'dare', title: 'Micro-Skirt & Zero-Panties Bend-Over Inspection', text: 'She puts on her shortest tight skirt with nothing underneath, walks slowly past him, and bends all the way over the kitchen counter or sofa back to reveal she’s bare—staying bent over while he takes her right there.', nsfw: 4, limits: ['domsub'], bookId: '13bNQgY-9aRTOhPLB8H_kRNW1Nua1wYCb', bookTitle: 'Sex Games Bible', page: 32 },
+      { id: 'fb_d6', kind: 'dare', title: 'Permission-to-Cum Protocol', text: 'For the rest of tonight, the submissive is strictly forbidden to climax without asking aloud: "May I cum, please?" Deny them twice right at 95% before granting release.', nsfw: 4, limits: ['domsub', 'edging'], bookId: '1XFd8suedMPseEi4V1WhqGd_j2D5Y24wK', bookTitle: '50 Ways to Play: BDSM for Nice People', page: 45 },
+      { id: 'fb_d7', kind: 'dare', title: 'Midnight Balcony / Darkened Window Thrill', text: 'Kill all indoor lights so nobody outside can see in, press her bare breasts and palms flat against the cool window glass or balcony railing, and fuck her slowly from behind—silent moans only.', nsfw: 4, limits: ['public'], bookId: '165Vh6wObrpf9MIjllcu-908JzwjtrlYQ', bookTitle: 'The Ultimate Guide to Sexual Fantasy', page: 120 },
+      { id: 'fb_d8', kind: 'dare', title: 'Five-Minute Tempo Rule', text: 'Set a 5-minute timer where neither of you is allowed to speed up past half-tempo, no matter how badly you beg for more.', nsfw: 3, limits: ['edging'] }
     ],
     sparks: [
-      { id: 'fb_s1', kind: 'spark', title: 'Continuous-Touch Warmup', text: 'Warm lotion or oil in your palms and massage from shoulders to thighs for 8 minutes without ever lifting both hands off their skin at the same time.', nsfw: 1, limits: ['temp'] },
-      { id: 'fb_s2', kind: 'spark', title: 'Synchronized Breath Gaze', text: 'Lie chest-to-chest for 90 seconds inhaling as your partner exhales before the very first kiss lands.', nsfw: 1, limits: [] },
-      { id: 'fb_s3', kind: 'spark', title: 'Collarbone-to-Hip Trail', text: 'Trace an ultra-slow trail of kisses from behind one ear all the way down to the hipbone—pausing whenever their breath catches.', nsfw: 2, limits: [] }
+      { id: 'fb_s1', kind: 'spark', title: 'Warm-Oil Booty & Perineum Melt', text: 'Knead warm oil or silicone lube deeply into both glutes face-down, parting their cheeks slowly to trace feather-light circles down the perineum and over the external anal rim without rushing inside.', nsfw: 3, limits: ['anal', 'temp'], bookId: '1glWtcCUjPDUFjOYhXoi4nrDBK0GkNlWU', bookTitle: 'Tickle My Tush', page: 45 },
+      { id: 'fb_s2', kind: 'spark', title: 'Coat Over Only Stockings, Garters & Stilettos', text: 'She walks into the room wearing an open coat over nothing at all except thigh-high stockings, garter straps, and stiletto heels—parting the coat for 10 teasing seconds before backing up.', nsfw: 4, limits: [], bookId: '13bNQgY-9aRTOhPLB8H_kRNW1Nua1wYCb', bookTitle: 'Sex Games Bible', page: 33 },
+      { id: 'fb_s3', kind: 'spark', title: 'Wrists-Behind-Back Kissing Torture', text: 'Bind both of your partner’s wrists loosely behind their back with a silk tie while kissing neck, nipples, and inner thighs for 4 minutes—they aren’t allowed to touch you back.', nsfw: 3, limits: ['bondage', 'edging'], bookId: '1XFd8suedMPseEi4V1WhqGd_j2D5Y24wK', bookTitle: '50 Ways to Play: BDSM for Nice People', page: 16 },
+      { id: 'fb_s4', kind: 'spark', title: 'Lifted Onto the Kitchen Counter Oral Ambush', text: 'Skip the bedroom for warm-up: lift her onto the edge of the kitchen counter, hike her skirt up around her waist, hook her thighs over your shoulders, and go down on her right there.', nsfw: 4, limits: ['oral'], bookId: '13bNQgY-9aRTOhPLB8H_kRNW1Nua1wYCb', bookTitle: 'Sex Games Bible', page: 20 }
     ],
     scenarios: [
       {
-        id: 'fb_sc1', kind: 'scenario', title: 'Two Strangers at Midnight Drinks', vibe: 'Mysterious · Slow-burn seduction',
-        setting: 'Dim the lights, pour two drinks, and meet as if you have never seen each other before tonight.',
-        dresscode: 'Dressed for a late-night cocktail lounge.', nsfw: 2, limits: ['roleplay'],
-        roleA: { title: 'The Bold Stranger', persona: 'Approach with calm confidence under a fake name and flirt until you win them over.', secretGoal: 'Secret trigger: Brush their wrist within 3 minutes and whisper your first line.', tones: ['teasing', 'praise', 'dominant'] },
-        roleB: { title: 'The Intriguing Target', persona: 'Play subtly hard-to-get at first—curious, amused, making them earn every inch closer.', secretGoal: 'Secret trigger: Ask "What made you walk over to me?" before allowing the first kiss.', tones: ['teasing', 'romantic'] },
-        seal: 'Carry your fake names all the way into the bedroom until the last piece of clothing comes off.'
+        id: 'fb_sc1', kind: 'scenario', title: 'Stilettos, Fishnets & Slutty Runway Inspection', vibe: 'Shameless visual kink · Kept-on lingerie · Mirror & counter',
+        setting: 'Full-length mirror, dim warm side-lighting, and a chair or kitchen counter cleared for action.',
+        dresscode: 'For her: crotchless lace or sheer fishnet bodysuit, thigh-high stockings + garter belt, choker & highest heels (zero panties!).', nsfw: 5, limits: ['media'],
+        roleA: { title: 'The Hungry VIP Director', persona: 'Seated back watching every strut, demanding slow turns and shameless poses before pulling her onto your lap or over the counter.', secretGoal: 'Command 3 slow poses and do NOT remove her heels or stockings when you slide inside.', tones: ['dominant', 'praise', 'explicit'] },
+        roleB: { title: 'The Shameless Tease Model', persona: 'Owning every inch of the slutty outfit—flaunting bare skin through fishnets and making their jaw drop.', secretGoal: 'Bend over in your heels to prove zero panties underneath and dare them to ruin your lipstick.', tones: ['teasing', 'explicit', 'submissive'] },
+        seal: 'Every piece of the outfit—heels, stockings, garters & fishnets—stays ON right through climax in front of the mirror!'
       },
       {
-        id: 'fb_sc2', kind: 'scenario', title: 'Slow Burn: No Hands Allowed', vibe: 'Romantic · Pure mouth & breath tension',
-        setting: 'Fresh sheets, warm low lamp, phones on silent, 15 unhurried minutes.',
-        dresscode: 'Soft & easy to slip off.', nsfw: 1, limits: [],
-        roleA: { title: 'The Slow Kisser', persona: 'Explore for the first 5 minutes using only your lips, breath, and whispered words—hands behind your back.', secretGoal: 'Secret trigger: Kiss everywhere around their lips for 60 seconds before kissing their mouth.', tones: ['romantic', 'teasing', 'praise'] },
-        roleB: { title: 'The Breathless Guide', persona: 'Respond and guide them only with tilts of your body and whispered cues—no grabbing yet!', secretGoal: 'Secret trigger: Whisper the exact moment you want to break the no-hands rule together.', tones: ['romantic', 'praise'] },
-        seal: 'Break the no-hands rule simultaneously and pull each other completely close.'
+        id: 'fb_sc2', kind: 'scenario', title: 'Midnight Parked-Car Backseat Rendezvous', vibe: 'Adrenaline rush · Fogged windows · Skirt & no panties',
+        setting: 'Drive after dark to a quiet secluded overlook, forest lane, or deserted top parking deck.',
+        dresscode: 'For her: long coat over a micro-skirt, thigh-high stockings & heels with ZERO panties (optional: warmed butt plug in!).', nsfw: 4, limits: ['public'],
+        roleA: { title: 'The Backseat Ravisher', persona: 'Hands sliding straight under her coat and skirt the second you park.', secretGoal: 'Pull her onto your lap or across the backseat while keeping groans hushed behind fogged glass.', tones: ['dominant', 'explicit', 'teasing'] },
+        roleB: { title: 'The No-Panties Passenger', persona: 'Heart racing from the semi-public risk—revealing mid-drive you aren’t wearing underwear.', secretGoal: 'Guide their hand under your skirt right before you park so they feel how bare and wet you are.', tones: ['teasing', 'explicit', 'begging'] },
+        seal: 'Keep the coat half-open around her shoulders and skirt hiked until every car window is steamed over!'
+      },
+      {
+        id: 'fb_sc3', kind: 'scenario', title: 'The Over-the-Knee Discipline & Reward', vibe: 'Playful authority · Warm spanking · Melted surrender',
+        setting: 'Dim bedroom or study chair, edge of the bed, and warm massage oil waiting nearby.',
+        dresscode: 'For her: short tight skirt with zero panties underneath, unbuttoned blouse & stiletto heels.', nsfw: 4, limits: ['impact', 'domsub'],
+        roleA: { title: 'The Calm Disciplinarian', persona: 'Measured, unhurried authority—every pause makes them anticipate the next warm smack.', secretGoal: 'Lift her skirt over your knee for 10 counted warm spanks before taking her from behind with heels still on.', tones: ['dominant', 'praise'] },
+        roleB: { title: 'The Bratty Submissive', persona: 'Playfully defiant at first, flashing bare skin under your skirt until pulled over their lap.', secretGoal: 'Break one playful rule in the first 3 minutes to earn your spanking, then arch into every stroke.', tones: ['submissive', 'teasing'] },
+        seal: 'Keep the skirt pushed around the waist and heels ON during deep rear-entry over the bed edge!'
       }
     ],
     lines: [
-      { id: 'fb_l1', text: 'Come closer so I can whisper what I’ve been wanting to do to you all afternoon.', phase: 'tease', tones: ['teasing', 'romantic'], nsfw: 1, limits: [] },
-      { id: 'fb_l2', text: 'We are taking our time tonight—every single inch, zero rushing.', phase: 'tease', tones: ['romantic', 'dominant'], nsfw: 1, limits: [] },
-      { id: 'fb_l3', text: 'I love feeling your breath catch right when I kiss you there.', phase: 'whisper', tones: ['romantic', 'praise'], nsfw: 2, limits: [] },
-      { id: 'fb_l4', text: 'Keep your eyes on me—don’t look away while I touch you.', phase: 'whisper', tones: ['dominant', 'teasing'], nsfw: 2, limits: [] },
-      { id: 'fb_l5', text: 'Tell me in my ear: do you want me slower or deeper right now?', phase: 'during', tones: ['teasing', 'explicit'], nsfw: 3, limits: [] },
-      { id: 'fb_l6', text: 'You feel unbelievably good right now—don’t change a single thing.', phase: 'during', tones: ['praise', 'explicit'], nsfw: 3, limits: [] },
-      { id: 'fb_l7', text: 'Tell me how you want me—I’m completely yours tonight.', phase: 'whisper', tones: ['submissive', 'romantic'], nsfw: 2, limits: [] },
-      { id: 'fb_l8', text: 'Please don’t stop… I love it when you take over like this.', phase: 'during', tones: ['submissive', 'begging'], nsfw: 3, limits: [] }
+      { id: 'fb_l1', text: 'Put on those thigh-high stockings, your highest heels, and zero panties—and don’t take a single piece off.', phase: 'tease', tones: ['dominant', 'explicit'], nsfw: 4, limits: [] },
+      { id: 'fb_l2', text: 'Hands behind your back and eyes on me—you don’t touch a thing until I say so.', phase: 'tease', tones: ['dominant'], nsfw: 4, limits: ['domsub'] },
+      { id: 'fb_l3', text: 'I’m not wearing any panties under this skirt… lift it up and see how wet I already am.', phase: 'tease', tones: ['teasing', 'explicit'], nsfw: 4, limits: [] },
+      { id: 'fb_l4', text: 'Count every single spank out loud for me—if you lose count, we start back at one.', phase: 'whisper', tones: ['dominant'], nsfw: 4, limits: ['impact', 'domsub'] },
+      { id: 'fb_l5', text: 'Exhale for me right now… feel how effortlessly your ass opens around my finger when you let go.', phase: 'whisper', tones: ['explicit', 'sensual'], nsfw: 4, limits: ['anal'] },
+      { id: 'fb_l6', text: 'Forget the bedroom—bend right over this kitchen counter before I lose control.', phase: 'during', tones: ['dominant', 'explicit'], nsfw: 4, limits: [] },
+      { id: 'fb_l7', text: 'Don’t you dare cum yet. Say “Please may I cum” so I know how badly you need it.', phase: 'during', tones: ['dominant', 'explicit'], nsfw: 4, limits: ['domsub', 'edging'] },
+      { id: 'fb_l8', text: 'Harder—hike my skirt higher, spank my ass, and take me right against this wall!', phase: 'during', tones: ['submissive', 'explicit'], nsfw: 5, limits: ['impact'] }
     ],
     reels: {
       who: [
-        { id: 'w1', label: 'You take the lead', nsfw: 1, limits: [] },
-        { id: 'w2', label: 'Partner takes full control', nsfw: 2, limits: [] },
-        { id: 'w3', label: 'Switch roles after 5 min', nsfw: 1, limits: [] },
-        { id: 'w4', label: 'Unbroken eye contact', nsfw: 1, limits: [] }
+        { id: 'w1', label: '👠 She in Stilettos, Thigh-Highs & Garters Only', nsfw: 4, limits: [] },
+        { id: 'w2', label: '👗 She in Micro-Skirt & Zero Panties', nsfw: 4, limits: [] },
+        { id: 'w3', label: '👙 She in Crotchless Lace / Fishnet Bodysuit', nsfw: 5, limits: [] },
+        { id: 'w4', label: '⛓ You as Strict Dominant', nsfw: 4, limits: ['domsub'] },
+        { id: 'w5', label: '🪢 Submissive Wrists Tied Overhead', nsfw: 4, limits: ['bondage', 'domsub'] },
+        { id: 'w6', label: '🍑 Receiver Arching Face-Down', nsfw: 4, limits: ['anal'] },
+        { id: 'w7', label: '🙈 Receiver Blindfolded & Helpless', nsfw: 3, limits: ['blindfold'] },
+        { id: 'w8', label: '🔌 Strap-On / Role-Reversed Top', nsfw: 5, limits: ['anal', 'pegging', 'toys'] }
       ],
       act: [
-        { id: 'a1', label: 'Full-body slow kiss & tease', nsfw: 1, limits: [] },
-        { id: 'a2', label: 'Warm oil massage everywhere', nsfw: 2, limits: ['temp'] },
-        { id: 'a3', label: 'Partner on top (slow tempo)', nsfw: 3, limits: [] },
-        { id: 'a4', label: 'Spooning & ear whispers', nsfw: 2, limits: [] }
+        { id: 'a1', label: '👋 10 Warm Spanks + Deep Rear Entry', nsfw: 4, limits: ['impact'] },
+        { id: 'a2', label: '🍑 Lubed Rim Massage & Finger / Plug', nsfw: 4, limits: ['anal', 'toys'] },
+        { id: 'a3', label: '👅 Hot Rimming & Thigh Worship', nsfw: 4, limits: ['anal', 'oral'] },
+        { id: 'a4', label: '⏳ 3-Stop Edging & Begging Protocol', nsfw: 4, limits: ['edging', 'domsub'] },
+        { id: 'a5', label: '🍭 Deep Oral While Hands Are Pinned', nsfw: 4, limits: ['oral', 'bondage'] },
+        { id: 'a6', label: '🍑 Slow Anal Doggie / Tailgate', nsfw: 5, limits: ['anal'] },
+        { id: 'a7', label: '📳 Vibrator Through Crotchless Lace', nsfw: 4, limits: ['toys'] },
+        { id: 'a8', label: '🧊 Ice-to-Hot-Mouth Nipple Torture', nsfw: 4, limits: ['temp', 'impact'] }
       ],
       twist: [
-        { id: 't1', label: 'Whispering in their ear only', nsfw: 1, limits: [] },
-        { id: 't2', label: 'With eyes closed / blindfold', nsfw: 2, limits: ['blindfold'] },
-        { id: 't3', label: 'Keep one piece of clothing on', nsfw: 2, limits: [] },
-        { id: 't4', label: '5-minute slow buildup timer', nsfw: 2, limits: ['edging'] }
+        { id: 't1', label: '🍽️ Bent Over the Kitchen Counter', nsfw: 4, limits: [] },
+        { id: 't2', label: '🚗 Parked Car Backseat After Dark', nsfw: 4, limits: ['public'] },
+        { id: 't3', label: '🌙 Darkened Balcony / Against Window Glass', nsfw: 4, limits: ['public'] },
+        { id: 't4', label: '🪜 Halfway Up the Staircase', nsfw: 4, limits: [] },
+        { id: 't5', label: '🚿 Steamed Glass Shower Wall', nsfw: 4, limits: ['temp'] },
+        { id: 't6', label: '🧺 Over Washing Machine on Spin Cycle', nsfw: 4, limits: ['toys'] },
+        { id: 't7', label: '🪞 Facing a Mirror (Heels Kept ON!)', nsfw: 4, limits: ['media'] },
+        { id: 't8', label: '🍑 Wearing a Warmed Butt Plug Throughout', nsfw: 4, limits: ['anal', 'toys'] }
       ]
     },
     quizTrivia: [
-      { id: 'qt_01', q: 'Roughly how much of the clitoris is actually internal beneath the surface?', opts: ['About 20%', 'About 50%', 'Around 80–90%', 'None—purely external'], ans: 2, hint: 'Think of an iceberg—most of the erectile tissue wraps deep inside.', fact: 'Around 80–90% of clitoral erectile tissue sits internally, wrapping around the vaginal canal.', hwChapter: 'Anatomy of Deep Pleasure', bookId: '1Xap-w2pgmUSSKNxZl9dZACjZsHljeeJQ', bookTitle: "Oral Sex She'll Never Forget", page: 14, nsfw: 1, limits: [] },
-      { id: 'qt_02', q: 'How long does full physiological arousal typically take on average?', opts: ['2–4 minutes', '8 minutes', '15–25 minutes', '45+ minutes'], ans: 2, hint: 'Roughly the length of a short TV episode.', fact: 'Full pelvic engorgement averages 15–25 minutes of unhurried buildup.', hwChapter: 'The Warm-Up Curve', bookId: '11e6vr6AYY5nO1Ag1jf2kVLW1hP51VJXe', bookTitle: 'Ultimate Erotic Massage', page: 12, nsfw: 1, limits: [] },
-      { id: 'qt_03', q: 'What was ~80% of the original Kama Sutra actually devoted to?', opts: ['Acrobatic positions', 'Seduction, ambiance, scent, touch & reading mood', 'Medical surgery', 'Fasting'], ans: 1, hint: 'Positions take up only one of its seven books!', fact: 'Only ~20% of the Kama Sutra lists positions; most teaches courtship, atmosphere, and sensual touch.', hwChapter: 'Kama Sutra Fundamentals', bookId: '1G0GyXJTBSFhtsnZEwJOrs5hejvY1sm4d', bookTitle: 'Sex Guide: Positions, Dirty Talk & Kama Sutra', page: 290, nsfw: 1, limits: [] },
-      { id: 'qt_04', q: 'During sensual massage, how do pros avoid breaking deep relaxation?', opts: ['Moving fast', 'Keeping one warm hand touching skin at all times', 'Bright lights', 'Cold lotion'], ans: 1, hint: 'Never leave skin "stranded" in cool air while reaching for oil.', fact: 'Continuous skin contact with one hand keeps nervous-system tension and warmth unbroken.', hwChapter: 'Unbroken Touch Flow', bookId: '11e6vr6AYY5nO1Ag1jf2kVLW1hP51VJXe', bookTitle: 'Ultimate Erotic Massage', page: 24, nsfw: 1, limits: [] }
+      { id: 'qt_01', q: 'Why does exhaling slowly or bearing down gently make initial anal or plug entry dramatically easier?', opts: ['Lowers back pressure', 'Reflexively relaxes the involuntary internal anal sphincter', 'Cools silicone lube', 'Numbs nerves for 60s'], ans: 1, hint: 'Think involuntary sphincter clamp vs gentle outward release.', fact: 'Exhaling and gently pushing outward signals both anal sphincter rings to open smoothly.', hwChapter: 'Ch. 4: A Penetration Primer', bookId: '1WwpU80zPNPA0pQYv2-n8UnfqvSjWWS19', bookTitle: 'The Anal Sex Position Guide', page: 35, nsfw: 4, limits: ['anal'] },
+      { id: 'qt_02', q: 'What anatomical & neurochemical boost happens when she wears high heels in a thrilling new location?', opts: ['Heels tilt the pelvis & engage glutes while novelty + risk flood dopamine', 'Heels relax the calves', 'New places lower heart rate', 'Lingerie blocks skin nerves'], ans: 0, hint: 'Posture arch + adrenaline excitation transfer!', fact: 'High heels arch the spine and pre-engage the pelvic floor while novelty/risk triggers excitation transfer.', hwChapter: 'Ch. 8: Public Sex & Fetishes', bookId: '165Vh6wObrpf9MIjllcu-908JzwjtrlYQ', bookTitle: 'The Ultimate Guide to Sexual Fantasy', page: 111, nsfw: 4, limits: [] },
+      { id: 'qt_03', q: 'In rope bondage / Shibari, what is the golden "two-finger rule"?', opts: ['Max two knots', 'Only two limbs', 'Two fingers must slide snugly under wrist wraps to protect circulation & radial nerves', 'Untie within 2 minutes'], ans: 2, hint: 'Protects circulation and superficial wrist nerves.', fact: 'Sliding two fingers under wraps prevents constriction and radial-nerve numbness.', hwChapter: 'Safety & Single Column Tie', bookId: '1vtvubZdu7cOCbL301D-BnS0RaiJV1NT8', bookTitle: 'One Rope, Two Knots & Three Ties (Shibari)', page: 2, nsfw: 4, limits: ['bondage'] },
+      { id: 'qt_04', q: 'Roughly how much of the clitoris is actually internal beneath the surface?', opts: ['About 20%', 'About 50%', 'Around 80–90%', 'None—purely external'], ans: 2, hint: 'Think of an iceberg—most erectile tissue wraps deep inside.', fact: 'Around 80–90% of clitoral erectile tissue sits internally, wrapping around the vaginal canal.', hwChapter: 'Anatomy of Deep Pleasure', bookId: '1Xap-w2pgmUSSKNxZl9dZACjZsHljeeJQ', bookTitle: "Oral Sex She'll Never Forget", page: 14, nsfw: 1, limits: [] }
     ],
     quizPartner: [
-      { id: 'qp_01', q: 'What start to an evening builds the strongest turn-on for you?', opts: ['Teasing hints hours earlier', 'Slow massage & candlelight', 'Spontaneous urgency right away', 'Playful game & drinks'], nsfw: 1, limits: [] },
-      { id: 'qp_02', q: 'Which words in your ear hit hardest in bed?', opts: ['Warm praise ("You feel amazing")', 'Confident direction ("Let me…")', 'Breathy confession ("I want you")', 'Bold explicit talk'], nsfw: 2, limits: [] },
-      { id: 'qp_03', q: 'Where do you love unexpected slow kisses most during warm-up?', opts: ['Neck, jaw & behind the ear', 'Inner thighs & hips', 'Lower back & waist', 'Chest & collarbones'], nsfw: 1, limits: [] },
-      { id: 'qp_04', q: 'Right after climax, what feels absolute best to you?', opts: ['Quiet skin-to-skin holding', 'Whispering what felt hottest', 'Gentle massage or drink', 'Playful breather for round two'], nsfw: 1, limits: [] }
+      { id: 'qp_01', q: 'Which kinky or slutty outfit kept ON her during sex is the biggest instant turn-on?', opts: ['Thigh-high stockings, garter belt & stiletto heels only', 'Super-short skirt hiked up with zero panties', 'Crotchless lace or sheer fishnet bodysuit fucked through', 'Choker collar, open-cup bra & heels on her knees'], nsfw: 4, limits: [] },
+      { id: 'qp_02', q: 'Which challenging, non-bedroom location sounds most thrilling to christen together?', opts: ['Fogged-up parked car backseat after dark', 'Bent over the kitchen counter, desk, or spinning washer', 'Darkened balcony or pressed against a high window', 'Secluded forest trail or locked boutique fitting room'], nsfw: 4, limits: ['public'] },
+      { id: 'qp_03', q: 'Which kinky boundary-push sounds HOTTEST to explore together?', opts: ['Wrists tied + blindfolded sensory & edging', 'Warm spanking + pinned-down rough passion', 'Slow lubed buttplay, rimming, or wearing a plug', 'Total Dom/Sub commands & asking permission to cum'], nsfw: 4, limits: ['bondage', 'impact', 'anal', 'domsub'] },
+      { id: 'qp_04', q: 'When it comes to backdoor / buttplay sensations, what turns me on most?', opts: ['Rimming, warm glute massage & lubed thumb at climax', 'Wearing a warmed plug for double fullness during sex', 'Slow, deep anal penetration with patience & control', 'Prostate / strap-on role-reversal exploration'], nsfw: 4, limits: ['anal'] }
     ],
     wishIdeas: [
-      { text: '20-minute full-body warm massage before anything else is allowed', nsfw: 1, limits: ['temp'] },
-      { text: 'Pick any 2 positions from our books and try both tonight', nsfw: 3, limits: [] },
-      { text: 'Whisper 3 naughty confessions in my ear in the dark', nsfw: 2, limits: [] },
-      { text: 'Play a Secret Role date-night invitation of my choice this week', nsfw: 2, limits: ['roleplay'] }
+      { text: 'She wears thigh-high stockings, garter belt & stiletto heels—kept ON all the way through sex', nsfw: 4, limits: [] },
+      { text: 'Midnight parked-car backseat quickie or darkened balcony/window thrill outside the bedroom', nsfw: 4, limits: ['public'] },
+      { text: 'Warm-oil booty massage, rimming & wearing a butt plug through climax', nsfw: 4, limits: ['anal', 'oral', 'toys'] },
+      { text: 'Tie my wrists & blindfold me for a 20-minute mystery sensory & edging session', nsfw: 4, limits: ['bondage', 'blindfold', 'edging'] }
     ],
     spicyTips: [
-      { id: 'st_01', title: 'The 9-Shallow / 1-Deep Rhythm', shortLabel: 'Alternating 9 shallow teasing strokes with 1 sudden deep hold', tip: 'Secretly use a 9-to-1 pattern: nine slow, shallow teasing movements followed by one deep, lingering press.', why: 'Prevents rhythm habituation and spikes anticipation.', bookId: '142GKKsU2DyYm1IBy_8BeISl3NGYFGaCG', bookTitle: 'Mastering Multiple Position Sex', page: 34, nsfw: 3, limits: [] },
-      { id: 'st_02', title: 'The Continuous Warm-Hand Anchor', shortLabel: 'Keeping one warm palm pressed against their chest/back at every transition', tip: 'Every time you shift positions or pause, keep one warm palm resting firmly against their chest, hip, or lower back so skin contact never breaks.', why: 'Keeps sensual trance unbroken.', bookId: '11e6vr6AYY5nO1Ag1jf2kVLW1hP51VJXe', bookTitle: 'Ultimate Erotic Massage', page: 24, nsfw: 1, limits: [] },
-      { id: 'st_03', title: 'Opposite-Breath Sync & Ear Exhale', shortLabel: 'Syncing breath & letting warm exhales land right behind their ear', tip: 'Inhale as they exhale, and three times let a slow warm breath land directly behind their earlobe.', why: 'Fires behind-the-ear thermoreceptors for instant goosebumps.', bookId: '1YJwBD9RKQhR_7K905wcn4Kqo5jviN745', bookTitle: 'Tantric Massage #1 Guide', page: 18, nsfw: 1, limits: [] },
-      { id: 'st_04', title: 'The Pillow Pelvic-Tilt Trick', shortLabel: 'Sliding a folded pillow under the hips mid-session to shift the internal angle', tip: 'Casually slide a firm pillow underneath the receiver’s hips to tilt the pelvis upward ~25 degrees.', why: 'Angles pressure straight onto the anterior G-spot / prostate zone.', bookId: '148VtQGDFg8nTCvhiz6CLSzCDkpll07hQ', bookTitle: '100 Hot Sex Positions', page: 22, nsfw: 2, limits: [] },
-      { id: 'st_05', title: 'Grinding Circles Instead of Thrusts', shortLabel: 'Switching from in-and-out thrusting to slow figure-8 hip circles', tip: 'For two full minutes, stop thrusting in-and-out—stay pressed completely close and move your hips only in slow figure-8 circles.', why: 'Combines unbroken external contact with deep internal pressure.', bookId: '142GKKsU2DyYm1IBy_8BeISl3NGYFGaCG', bookTitle: 'Mastering Multiple Position Sex', page: 49, nsfw: 3, limits: [] }
+      { id: 'st_01', title: 'The Climax-Peak Lubed Thumb on the Rim', shortLabel: 'Pressing a warm lubed thumb against (or 1 knuckle into) their ass right at climax', tip: 'Right as your partner enters the final 15-second buildup to orgasm, press a warm lubed thumb in firm rhythmic pulses right against—or just inside—their anal rim.', why: 'Recruits the anal sphincter’s pudendal nerve ring right as pelvic contractions start.', bookId: '1glWtcCUjPDUFjOYhXoi4nrDBK0GkNlWU', bookTitle: 'Tickle My Tush', page: 84, nsfw: 4, limits: ['anal'] },
+      { id: 'st_02', title: 'The "Keep the Heels & Stockings ON" Rule', shortLabel: 'Refusing to remove her heels/stockings (or sliding panties aside instead of off)', tip: 'Deliberately keep her stiletto heels and stockings/lingerie ON—merely pulling her panties taut to one side while hooking her heeled legs high over your shoulders.', why: 'Half-dressed erotic framing + ankle elevation engages pelvic-floor tension continuously.', bookId: '1w2ynGovscD8P-CkJLnMsCKKUvONJWVxg', bookTitle: 'Wild Sex Positions', page: 21, nsfw: 4, limits: [] },
+      { id: 'st_03', title: 'Pre-Bedroom Counter / Wall Ambush', shortLabel: 'Intercepting your partner against a hallway wall, stairs, or kitchen counter before bed', tip: 'Intercept your partner before the bedroom—press them against a hallway wall, darkened window, or kitchen counter for 3 minutes of breathless standing play before ever touching the mattress.', why: 'Breaking spatial routine triggers novelty dopamine and instant urgency.', bookId: '13bNQgY-9aRTOhPLB8H_kRNW1Nua1wYCb', bookTitle: 'Sex Games Bible', page: 20, nsfw: 4, limits: [] },
+      { id: 'st_04', title: 'The One-Hand Overhead Wrist-Pin', shortLabel: 'Gathering both wrists above their head in one firm hand mid-passion', tip: 'Smoothly slide your palms up their forearms, gather both wrists above their head pinned in one hand, and drop your mouth to their neck while slowing to deep strokes.', why: 'Instant effortless bondage without pausing for gear.', bookId: '1XFd8suedMPseEi4V1WhqGd_j2D5Y24wK', bookTitle: '50 Ways to Play: BDSM for Nice People', page: 21, nsfw: 4, limits: ['bondage', 'domsub'] }
     ],
     profile: {
       archetypes: [
@@ -192,17 +219,27 @@ window.LBPlay = (() => {
   let cardVotes = LS.get('lb_play_votes', {}); // { [cardId]: 1 (like) | -1 (bad/never) | 2 (done) }
   let peerBadCards = new Set(LS.get('lb_play_pbad', []));
 
-  // Game 1: 8-Ball state
-  let g1 = { deckFilter: 'all', spice: 0, shaking: false, card: null };
+  // Game 1: 8-Ball state (dual-thumb min/max Spice range, default 3..5 for boundary-exploring heat)
+  const savedG1Sp = LS.get('lb_play_g1spice', { min: 3, max: 5 });
+  let g1 = {
+    deckFilter: 'all',
+    spiceMin: Math.max(1, Math.min(5, +(savedG1Sp.min || 3))),
+    spiceMax: Math.max(1, Math.min(5, +(savedG1Sp.max || 5))),
+    shaking: false,
+    card: null
+  };
+  if (g1.spiceMin > g1.spiceMax) g1.spiceMin = g1.spiceMax;
 
   // Game 2: Tarot state
   let g2 = { cards: [null, null, null], flipped: [false, false, false], locked: [false, false, false] };
 
-  // Game 3: Wheel & Slots state
+  // Game 3: Wheel & Animated 3-Reel Jackpot state (starts blank until lever is pulled)
   let g3 = {
     mode: 'wheel', angle: 0, spinning: false, slice: null, card: null,
-    reels: [null, null, null], holds: [false, false, false], slotSpinning: false
+    reels: [null, null, null], holds: [false, false, false],
+    slotSpinning: false, leverPull: false, reelSpin: [false, false, false], reelStrips: [[], [], []]
   };
+  let g3Timers = [];
 
   // Game 4: Blind Swipe state
   let g4 = LS.get('lb_play_swipe', {
@@ -211,7 +248,7 @@ window.LBPlay = (() => {
 
   // Game 5 (#6): Secret Role & Dirty Talk state
   let g5 = LS.get('lb_play_role', {
-    time: '21:30', spice: 3, active: null // { id, title, vibe, setting, dresscode, time, nsfw, myRole, myLines, starred:{}, seal, sealOpen, partnerUrl, bookId, bookTitle, page }
+    time: '21:30', spice: 5, active: null // { id, title, vibe, setting, dresscode, time, nsfw, myRole, myLines, starred:{}, seal, sealOpen, partnerUrl, bookId, bookTitle, page }
   });
 
   // Game 6: Mixed Sex Quiz + 3-Wish Raffle + Hints/Homework state
@@ -736,12 +773,14 @@ window.LBPlay = (() => {
     return { blocked, maxNsfw, bothActive };
   }
 
-  function cardAllowed(item, maxSpiceOverride = 0) {
+  function cardAllowed(item, maxSpiceOverride = 0, minSpiceOverride = 1) {
     if (!item) return false;
     if (item.id && (cardVotes[item.id] === -1 || peerBadCards.has(item.id))) return false;
     const { blocked, maxNsfw } = effectiveConsent();
     const cap = maxSpiceOverride > 0 ? Math.min(maxNsfw, maxSpiceOverride) : maxNsfw;
-    if ((item.nsfw || 1) > cap) return false;
+    const floor = Math.max(1, Math.min(cap, minSpiceOverride || 1));
+    const lv = item.nsfw || 1;
+    if (lv > cap || lv < floor) return false;
     if (Array.isArray(item.limits)) {
       for (const l of item.limits) if (blocked.has(l)) return false;
     }
@@ -749,6 +788,22 @@ window.LBPlay = (() => {
   }
 
   function pickRandom(arr) { return arr.length ? arr[Math.floor(Math.random() * arr.length)] : null; }
+  function pickSpicy(arr) {
+    if (!arr.length) return null;
+    let total = 0;
+    const wts = arr.map(it => {
+      const lv = it && it.nsfw ? it.nsfw : 2;
+      const w = lv >= 4 ? 3 : (lv === 3 ? 2 : 1);
+      total += w;
+      return w;
+    });
+    let r = Math.random() * total;
+    for (let i = 0; i < arr.length; i++) {
+      r -= wts[i];
+      if (r <= 0) return arr[i];
+    }
+    return arr[arr.length - 1];
+  }
   function sampleN(arr, n) {
     const copy = arr.slice();
     for (let i = copy.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [copy[i], copy[j]] = [copy[j], copy[i]]; }
@@ -973,16 +1028,28 @@ window.LBPlay = (() => {
   /* ========================================================================
      GAME 1: 🔮 8-BALL ("Lucky Page / Shake")
      ======================================================================== */
+  const SPICE_LBL = ['', 'Innocent', 'Sensual', 'Erotic', 'Kinky', 'Extreme'];
+  function g1Bounds() {
+    const { maxNsfw } = effectiveConsent();
+    const hi = Math.max(1, Math.min(maxNsfw, g1.spiceMax || maxNsfw));
+    const lo = Math.max(1, Math.min(hi, g1.spiceMin || 1));
+    return { lo, hi, cap: maxNsfw };
+  }
+  function g1SpiceText(lo, hi, cap) {
+    if (lo <= 1 && hi >= cap) return `1 – ${cap} ${SPICE_LBL[cap]} (All)`;
+    if (lo === hi) return `🌶 ${lo} ${SPICE_LBL[lo]} only`;
+    return `🌶 ${lo} ${SPICE_LBL[lo]} – ${hi} ${SPICE_LBL[hi]}`;
+  }
   function g1Pool() {
-    const sp = g1.spice;
-    const pos = (deck.positions || []).filter(c => cardAllowed(c, sp));
-    const dar = (deck.dares || []).filter(c => cardAllowed(c, sp));
-    const spk = (deck.sparks || []).filter(c => cardAllowed(c, sp));
-    const lin = (deck.lines || []).filter(c => cardAllowed(c, sp)).map(l => ({
+    const { lo, hi } = g1Bounds();
+    const pos = (deck.positions || []).filter(c => cardAllowed(c, hi, lo));
+    const dar = (deck.dares || []).filter(c => cardAllowed(c, hi, lo));
+    const spk = (deck.sparks || []).filter(c => cardAllowed(c, hi, lo));
+    const lin = (deck.lines || []).filter(c => cardAllowed(c, hi, lo)).map(l => ({
       id: l.id, kind: 'line', title: 'Whisper This Tonight', text: '“' + l.text + '”', nsfw: l.nsfw, limits: l.limits, bookId: l.bookId, bookTitle: l.bookTitle, page: l.page
     }));
-    const scn = (deck.scenarios || []).filter(c => cardAllowed(c, sp)).map(s => ({
-      id: s.id, kind: 'scenario', title: s.title, text: `${s.setting}\n\nTwist: ${s.seal}`, nsfw: s.nsfw, limits: s.limits, bookId: s.bookId, bookTitle: s.bookTitle, page: s.page
+    const scn = (deck.scenarios || []).filter(c => cardAllowed(c, hi, lo)).map(s => ({
+      id: s.id, kind: 'scenario', title: s.title, text: `${s.setting}${s.dresscode ? `\n\nDresscode: ${s.dresscode}` : ''}\n\nTwist: ${s.seal}`, nsfw: s.nsfw, limits: s.limits, bookId: s.bookId, bookTitle: s.bookTitle, page: s.page
     }));
     if (g1.deckFilter === 'position') return pos;
     if (g1.deckFilter === 'dare') return dar;
@@ -992,13 +1059,31 @@ window.LBPlay = (() => {
     return [...pos, ...dar, ...spk, ...lin, ...scn];
   }
 
+  function syncG1SliderDOM(box) {
+    if (!box) return;
+    const { lo, hi, cap } = g1Bounds();
+    const minEl = box.querySelector('.ds-min'), maxEl = box.querySelector('.ds-max');
+    if (minEl) { minEl.value = lo; minEl.style.zIndex = lo >= 4 ? 5 : 3; }
+    if (maxEl) maxEl.value = hi;
+    const fill = box.querySelector('.ds-fill');
+    if (fill) { fill.style.left = ((lo - 1) * 25) + '%'; fill.style.right = ((5 - hi) * 25) + '%'; }
+    const val = box.querySelector('.ds-val');
+    if (val) val.textContent = g1SpiceText(lo, hi, cap);
+    box.querySelectorAll('.ds-ticks span').forEach(s => {
+      const v = +s.dataset.dstick;
+      s.classList.toggle('on', v >= lo && v <= hi);
+    });
+    const orbSm = document.querySelector('.orb small');
+    if (orbSm) orbSm.textContent = `${g1Pool().length} consent-safe cards ready`;
+  }
+
   function draw8Ball() {
     const pool = g1Pool();
-    if (!pool.length) { toast('No cards match this Spice/Boundaries filter—try loosening Spice.'); return; }
+    if (!pool.length) { toast('No cards match this Spice/Boundaries range—try widening the slider.'); return; }
     g1.shaking = true; rerenderIfPlay();
     if (navigator.vibrate) navigator.vibrate(40);
     setTimeout(() => {
-      const picked = pickRandom(pool.filter(x => !g1.card || x.id !== g1.card.id)) || pool[0];
+      const picked = pickSpicy(pool.filter(x => !g1.card || x.id !== g1.card.id)) || pool[0];
       g1.card = picked; g1.shaking = false;
       if (pair && pair.liveSync !== false) sendSync('live', { t: 'g1_draw', card: picked });
       rerenderIfPlay();
@@ -1006,13 +1091,22 @@ window.LBPlay = (() => {
   }
 
   function render8Ball() {
-    const { maxNsfw } = effectiveConsent();
+    const { lo, hi, cap } = g1Bounds();
     const poolCount = g1Pool().length;
     const decks = [['all', '✨ All'], ['position', '🤸‍♀️ Positions'], ['dare', '🎲 Dares'], ['spark', '💆‍♀️ Foreplay'], ['scenario', '🎭 Roleplay'], ['line', '👄 Dirty Talk']];
-    const spices = [[0, `Any (≤🌶${maxNsfw})`], [2, '🌶 1–2 Soft'], [3, '🌶 1–3 Hot'], [5, '🌶 All Allowed']];
+    const ticks = [[1, '1 Soft'], [2, '2'], [3, '3'], [4, '4'], [5, '5 Extreme']];
     return `<div class="p-box">
       <div class="p-subchips">${decks.map(([k, l]) => `<button class="chip ${g1.deckFilter === k ? 'on' : ''}" data-g1deck="${k}" type="button">${l}</button>`).join('')}</div>
-      <div class="p-subchips">${spices.map(([v, l]) => `<button class="chip ${g1.spice === v ? 'on' : ''}" data-g1spice="${v}" type="button">${l}</button>`).join('')}</div>
+      <div class="ds-box" data-ds="g1">
+        <div class="ds-hdr"><span class="ds-ttl">🌶 Spice range${cap < 5 ? ` (cap ≤${cap})` : ''}</span><span class="ds-val">${esc(g1SpiceText(lo, hi, cap))}</span></div>
+        <div class="ds-wrap" data-dswrap="g1">
+          <div class="ds-track"><div class="ds-fill" style="left:${(lo - 1) * 25}%;right:${(5 - hi) * 25}%"></div></div>
+          <div class="ds-dots"><i></i><i></i><i></i><i></i><i></i></div>
+          <input class="ds-in ds-min" data-dsrole="min" data-dsctx="g1" type="range" min="1" max="5" step="1" value="${lo}" aria-label="Minimum Spice" style="z-index:${lo >= 4 ? 5 : 3}">
+          <input class="ds-in ds-max" data-dsrole="max" data-dsctx="g1" type="range" min="1" max="5" step="1" value="${hi}" aria-label="Maximum Spice" style="z-index:4">
+        </div>
+        <div class="ds-ticks">${ticks.map(([v, lbl]) => `<span class="${v >= lo && v <= hi ? 'on' : ''}" data-dstick="${v}" data-dsctx="g1" style="left:${(v - 1) * 25}%${v > cap ? ';opacity:.35' : ''}">${lbl}</span>`).join('')}</div>
+      </div>
       <div class="orb-wrap">
         <button class="orb ${g1.shaking ? 'shake' : ''}" data-g1shake="1" type="button" aria-label="Shake 8-Ball">
           <span class="orb-ic">🔮</span>
@@ -1035,11 +1129,11 @@ window.LBPlay = (() => {
     }));
     const posPool = (deck.positions || []).filter(c => cardAllowed(c));
 
-    const c0 = (redrawOnlyUnlocked && g2.locked[0] && g2.cards[0]) ? g2.cards[0] : (pickRandom(spkPool) || pickRandom(darePool));
+    const c0 = (redrawOnlyUnlocked && g2.locked[0] && g2.cards[0]) ? g2.cards[0] : (pickSpicy(spkPool) || pickSpicy(darePool));
     const twistPool = [...darePool.filter(d => d.id !== (c0 && c0.id)), ...linePool];
-    const c1 = (redrawOnlyUnlocked && g2.locked[1] && g2.cards[1]) ? g2.cards[1] : pickRandom(twistPool);
+    const c1 = (redrawOnlyUnlocked && g2.locked[1] && g2.cards[1]) ? g2.cards[1] : pickSpicy(twistPool);
     const climaxPool = posPool.length ? posPool : darePool;
-    const c2 = (redrawOnlyUnlocked && g2.locked[2] && g2.cards[2]) ? g2.cards[2] : pickRandom(climaxPool);
+    const c2 = (redrawOnlyUnlocked && g2.locked[2] && g2.cards[2]) ? g2.cards[2] : pickSpicy(climaxPool);
 
     g2.cards = [c0, c1, c2];
     g2.flipped = [
@@ -1112,22 +1206,22 @@ window.LBPlay = (() => {
 
   function cardForSlice(key) {
     const { maxNsfw } = effectiveConsent();
-    if (key === 'position') return pickRandom((deck.positions || []).filter(c => cardAllowed(c)));
-    if (key === 'dare') return pickRandom((deck.dares || []).filter(c => cardAllowed(c)));
-    if (key === 'spark' || key === 'tease') return pickRandom((deck.sparks || []).filter(c => cardAllowed(c))) || pickRandom((deck.dares || []).filter(c => cardAllowed(c)));
+    if (key === 'position') return pickSpicy((deck.positions || []).filter(c => cardAllowed(c)));
+    if (key === 'dare') return pickSpicy((deck.dares || []).filter(c => cardAllowed(c)));
+    if (key === 'spark' || key === 'tease') return pickSpicy((deck.sparks || []).filter(c => cardAllowed(c))) || pickSpicy((deck.dares || []).filter(c => cardAllowed(c)));
     if (key === 'line') {
-      const l = pickRandom((deck.lines || []).filter(c => cardAllowed(c)));
+      const l = pickSpicy((deck.lines || []).filter(c => cardAllowed(c)));
       return l ? { id: l.id, kind: 'line', title: 'Say This Right Now', text: '“' + l.text + '”', nsfw: l.nsfw, limits: l.limits, bookId: l.bookId, bookTitle: l.bookTitle, page: l.page } : null;
     }
     if (key === 'role') {
-      const s = pickRandom((deck.scenarios || []).filter(c => cardAllowed(c)));
-      return s ? { id: s.id, kind: 'scenario', title: s.title, text: `${s.setting}\n\nTonight’s Twist: ${s.seal}`, nsfw: s.nsfw, limits: s.limits, bookId: s.bookId, bookTitle: s.bookTitle, page: s.page } : null;
+      const s = pickSpicy((deck.scenarios || []).filter(c => cardAllowed(c)));
+      return s ? { id: s.id, kind: 'scenario', title: s.title, text: `${s.setting}${s.dresscode ? `\n\nDresscode: ${s.dresscode}` : ''}\n\nTonight’s Twist: ${s.seal}`, nsfw: s.nsfw, limits: s.limits, bookId: s.bookId, bookTitle: s.bookTitle, page: s.page } : null;
     }
     if (key === 'wild') {
-      const hot = [...(deck.positions || []), ...(deck.dares || [])].filter(c => cardAllowed(c) && (c.nsfw || 2) >= Math.min(3, maxNsfw));
-      return pickRandom(hot) || pickRandom((deck.dares || []).filter(c => cardAllowed(c)));
+      const hot = [...(deck.positions || []), ...(deck.dares || [])].filter(c => cardAllowed(c) && (c.nsfw || 2) >= Math.min(4, maxNsfw));
+      return pickSpicy(hot) || pickSpicy((deck.dares || []).filter(c => cardAllowed(c)));
     }
-    return { id: 'free_choice', kind: 'spark', title: '👑 Partner’s Free Choice!', text: 'The partner who didn’t spin gets 5 minutes of whatever touch, kiss, or position they ask for—within both of your Boundaries.', nsfw: 1, limits: [] };
+    return { id: 'free_choice', kind: 'spark', title: '👑 Partner’s Free Choice!', text: 'The partner who didn’t spin gets 5 minutes of whatever kinky move, outfit, or position they command—within both of your Boundaries.', nsfw: 3, limits: [] };
   }
 
   function spinWheel() {
@@ -1152,20 +1246,53 @@ window.LBPlay = (() => {
   }
 
   function spinSlots() {
+    if (g3.slotSpinning) return;
+    g3Timers.forEach(t => clearTimeout(t));
+    g3Timers = [];
     const R = deck.reels || FALLBACK_DECK.reels;
     const pools = [
       (R.who || []).filter(x => cardAllowed(x)),
       (R.act || []).filter(x => cardAllowed(x)),
       (R.twist || []).filter(x => cardAllowed(x))
     ];
-    g3.reels = [
-      (g3.holds[0] && g3.reels[0]) ? g3.reels[0] : (pickRandom(pools[0]) || { label: 'You lead', nsfw: 1 }),
-      (g3.holds[1] && g3.reels[1]) ? g3.reels[1] : (pickRandom(pools[1]) || { label: 'Slow kiss & touch', nsfw: 1 }),
-      (g3.holds[2] && g3.reels[2]) ? g3.reels[2] : (pickRandom(pools[2]) || { label: 'Whispering in ear', nsfw: 1 })
-    ];
-    if (navigator.vibrate) navigator.vibrate(35);
-    if (pair && pair.liveSync !== false) sendSync('live', { t: 'g3_slots', reels: g3.reels, holds: g3.holds });
+    if (g3.holds[0] && g3.holds[1] && g3.holds[2]) g3.holds = [false, false, false];
+    const fallbacks = [{ label: '⛓ You as Strict Dominant', nsfw: 4 }, { label: '👋 10 Warm Spanks + Rear Entry', nsfw: 4 }, { label: '🍽️ Bent Over the Kitchen Counter', nsfw: 4 }];
+    const targets = [0, 1, 2].map(i => (g3.holds[i] && g3.reels[i]) ? g3.reels[i] : (pickSpicy(pools[i]) || fallbacks[i]));
+    const strips = [0, 1, 2].map(i => {
+      const p = pools[i].length ? pools[i] : [targets[i]];
+      return Array.from({ length: 8 }, (_, k) => (k === 7 ? targets[i] : p[Math.floor(Math.random() * p.length)]).label);
+    });
+
+    g3.slotSpinning = true;
+    g3.leverPull = true;
+    g3.reelStrips = strips;
+    g3.reelSpin = [!g3.holds[0], !g3.holds[1], !g3.holds[2]];
+    if (navigator.vibrate) navigator.vibrate(30);
     rerenderIfPlay();
+
+    g3Timers.push(setTimeout(() => {
+      g3.leverPull = false;
+      const lv = document.querySelector('.slot-lever');
+      if (lv) lv.classList.remove('pull');
+    }, 340));
+
+    const stopAt = [680, 1200, 1720];
+    let lastStop = 0;
+    [0, 1, 2].forEach(i => {
+      if (!g3.reelSpin[i]) return;
+      lastStop = Math.max(lastStop, stopAt[i]);
+      g3Timers.push(setTimeout(() => {
+        g3.reels[i] = targets[i];
+        g3.reelSpin[i] = false;
+        if (navigator.vibrate) navigator.vibrate(i === 2 ? [25, 35, 55] : 22);
+        if (!g3.reelSpin[0] && !g3.reelSpin[1] && !g3.reelSpin[2]) {
+          g3.slotSpinning = false;
+          if (pair && pair.liveSync !== false) sendSync('live', { t: 'g3_slots', reels: g3.reels, holds: g3.holds });
+        }
+        rerenderIfPlay();
+      }, stopAt[i]));
+    });
+    if (!lastStop) { g3.slotSpinning = false; rerenderIfPlay(); }
   }
 
   function renderWheel() {
@@ -1174,19 +1301,34 @@ window.LBPlay = (() => {
       <button class="${g3.mode === 'slots' ? 'on' : ''}" data-g3mode="slots" type="button">🎰 3-Reel Jackpot</button>
     </div>`;
     if (g3.mode === 'slots') {
-      if (!g3.reels[0]) spinSlots();
-      const hdrs = ['1 · WHO / DYNAMIC', '2 · WHAT / ACTION', '3 · TWIST / PROP'];
+      const hdrs = ['1 · WHO / OUTFIT', '2 · WHAT / ACTION', '3 · WHERE / TWIST'];
+      const hasPulled = !!(g3.reels[0] || g3.reels[1] || g3.reels[2]);
       return `<div class="p-box">${tabs}
-        <div class="slot-machine">
-          ${hdrs.map((h, i) => {
-            const r = g3.reels[i] || { label: '—' }, hd = g3.holds[i];
-            return `<div class="slot-row">
-              <div class="slot-txt"><small>${h}</small><b>${esc(r.label)}</b></div>
-              <button class="tlock ${hd ? 'on' : ''}" data-g3hold="${i}" type="button">${hd ? '🔒 Held' : '🔓 Hold'}</button>
-            </div>`;
-          }).join('')}
+        <div class="slot-cab">
+          <div class="slot-machine">
+            ${hdrs.map((h, i) => {
+              const spinning = g3.reelSpin[i];
+              const r = g3.reels[i], hd = g3.holds[i];
+              const strip = g3.reelStrips[i] || [];
+              let disp = `<span class="reel-idle">? · ? · ?</span>`;
+              if (spinning) {
+                disp = `<div class="reel-win"><div class="reel-strip">${strip.map(lbl => `<span>${esc(lbl)}</span>`).join('')}</div></div>`;
+              } else if (r) {
+                disp = `<b>${esc(r.label)}</b>`;
+              }
+              return `<div class="slot-row${!spinning && r ? ' landed' : ''}">
+                <div class="slot-txt"><small>${h}</small>${disp}</div>
+                ${r && !spinning ? `<button class="tlock ${hd ? 'on' : ''}" data-g3hold="${i}" type="button">${hd ? '🔒 Held' : '🔓 Hold'}</button>` : ''}
+              </div>`;
+            }).join('')}
+          </div>
+          <button class="slot-lever${g3.leverPull ? ' pull' : ''}" data-g3slotspin="1" type="button" aria-label="Pull Jackpot Lever">
+            <div class="lever-track"><div class="lever-arm"></div><div class="lever-knob"></div></div>
+            <span class="lever-lbl">Pull</span>
+          </button>
         </div>
-        <button class="p-bigbtn" data-g3slotspin="1" type="button">🎰 Pull Jackpot Lever</button>
+        <button class="p-bigbtn" data-g3slotspin="1" type="button" ${g3.slotSpinning ? 'disabled' : ''}>${g3.slotSpinning ? '🎰 Spinning Reels…' : (hasPulled ? '🎰 Pull Lever Again' : '🎰 Pull Jackpot Lever')}</button>
+        ${!hasPulled && !g3.slotSpinning ? '<p class="small" style="text-align:center;margin:2px 0 0">Pull the lever to reveal tonight’s 3-reel combo!</p>' : ''}
       </div>`;
     }
     return `<div class="p-box">${tabs}
@@ -1336,7 +1478,7 @@ window.LBPlay = (() => {
   async function dealSecretRole() {
     const pool = (deck.scenarios || []).filter(s => cardAllowed(s, g5.spice));
     if (!pool.length) { toast('No scenarios fit this Spice & Boundaries filter—try raising Spice.'); return; }
-    const sc = pickRandom(pool);
+    const sc = pickSpicy(pool);
     const flipRoles = Math.random() < 0.5;
     const rMine = flipRoles ? sc.roleB : sc.roleA;
     const rPeer = flipRoles ? sc.roleA : sc.roleB;
@@ -2094,7 +2236,7 @@ window.LBPlay = (() => {
       '[data-pgame],[data-pmodal],[data-pclose],[data-pairshare],[data-pairscan],[data-pairpaste],[data-pairreset],' +
       '[data-pmstyle],[data-pmtempo],[data-pmpreset],[data-pmplay],[data-pmprev],[data-pmtoggle],[data-pmnext],[data-pmopen],' +
       '[data-ctab],[data-cmax],[data-climit],[data-cresetbad],[data-pbook],[data-pspeak],[data-pvote],' +
-      '[data-g1deck],[data-g1spice],[data-g1shake],[data-g2flip],[data-g2flipall],[data-g2lock],[data-g2redraw],[data-g2new],' +
+      '[data-g1deck],[data-dstick],[data-g1shake],[data-g2flip],[data-g2flipall],[data-g2lock],[data-g2redraw],[data-g2new],' +
       '[data-g3mode],[data-g3spin],[data-g3hold],[data-g3slotspin],' +
       '[data-g4size],[data-g4start],[data-g4vote],[data-g4passb],[data-g4share],[data-g4mail],[data-g4pick],[data-g4reset],' +
       '[data-g5spice],[data-g5deal],[data-g5star],[data-g5swap],[data-g5share],[data-g5mail],[data-g5seal],[data-g5clear],' +
@@ -2194,7 +2336,16 @@ window.LBPlay = (() => {
 
     // Game 1: 8-Ball
     if (el.dataset.g1deck) { g1.deckFilter = el.dataset.g1deck; rerenderIfPlay(); return; }
-    if (el.dataset.g1spice !== undefined) { g1.spice = +el.dataset.g1spice; rerenderIfPlay(); return; }
+    if (el.dataset.dstick !== undefined && el.dataset.dsctx === 'g1') {
+      const { lo, hi, cap } = g1Bounds();
+      const v = Math.max(1, Math.min(cap, +el.dataset.dstick || 1));
+      const dMin = Math.abs(v - lo), dMax = Math.abs(v - hi);
+      if (dMin < dMax || (dMin === dMax && v < lo)) { g1.spiceMin = Math.min(v, hi); g1.spiceMax = hi; }
+      else { g1.spiceMin = lo; g1.spiceMax = Math.max(v, lo); }
+      LS.set('lb_play_g1spice', { min: g1.spiceMin, max: g1.spiceMax });
+      syncG1SliderDOM(el.closest('.ds-box'));
+      return;
+    }
     if (el.dataset.g1shake) { draw8Ball(); return; }
 
     // Game 2: Tarot
@@ -2410,6 +2561,22 @@ window.LBPlay = (() => {
 
   document.addEventListener('input', e => {
     const el = e.target;
+    if (el.classList && el.classList.contains('ds-in') && el.dataset.dsctx === 'g1') {
+      const { cap } = g1Bounds();
+      let v = Math.max(1, Math.min(cap, Math.round(parseFloat(el.value || '1'))));
+      if (el.dataset.dsrole === 'min') {
+        g1.spiceMin = v;
+        if (g1.spiceMax < v) g1.spiceMax = v;
+      } else {
+        g1.spiceMax = v;
+        if (g1.spiceMin > v) g1.spiceMin = v;
+      }
+      g1.spiceMax = Math.min(cap, g1.spiceMax);
+      g1.spiceMin = Math.min(g1.spiceMin, g1.spiceMax);
+      LS.set('lb_play_g1spice', { min: g1.spiceMin, max: g1.spiceMax });
+      syncG1SliderDOM(el.closest('.ds-box'));
+      return;
+    }
     if (el.id === 'g5TimeIn') { g5.time = el.value; LS.set('lb_play_role', g5); }
     if (el.dataset && el.dataset.myw !== undefined) { myWishes[+el.dataset.myw] = el.value; LS.set('lb_play_wishes', myWishes); }
     if (el.dataset && el.dataset.p2w !== undefined) { g6.p2Wishes[+el.dataset.p2w] = el.value; }

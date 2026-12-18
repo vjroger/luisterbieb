@@ -865,7 +865,8 @@ function makeItemFilt(sortKey, defSort, defSearch = false) {
     minScore: 0,
     maxScore: 5,
     likes: new Set(defSearch && LS.get('lb_hidedone', false) ? ['notdone'] : []),
-    nsfw: new Set(),
+    minNsfw: 1,
+    maxNsfw: 5,
     sort: normSort(LS.get(sortKey, defSort), defSort),
     defSearch
   };
@@ -873,7 +874,7 @@ function makeItemFilt(sortKey, defSort, defSearch = false) {
 const filt = makeItemFilt('lb_sort2', 'cscore', true);
 const ndf = makeItemFilt('lb_ndsort', 'cscore', false);
 const recFilt = makeItemFilt('lb_rsort', 'recent', false);
-const nf = { sort: normSort(LS.get('lb_nsort', 'count'), 'count'), likes: new Set(), nsfw: new Set(), minScore: 0, maxScore: 5, min: 0 };
+const nf = { sort: normSort(LS.get('lb_nsort', 'count'), 'count'), likes: new Set(), minNsfw: 1, maxNsfw: 5, minScore: 0, maxScore: 5, min: 0 };
 const KINDS = [['a', '🎧 Audio'], ['b', '📖 Books'], ['v', '🎬 Video'], ['m', '🎵 Music']];
 const KIND_ICON = { a: '🎧', b: '📖', v: '🎬', m: '🎵' };
 const DURS = [
@@ -884,7 +885,49 @@ const DURS = [
   ['d180', '1–3 hrs', 3600, 10800],
   ['dlong', '> 3 hrs', 10800, 1e9]
 ];
-const NSFW_FILTS = [[1, '🌶 1 Innocent'], [2, '🌶 2 Sensual'], [3, '🌶 3 Explicit'], [4, '🌶 4 Kinky'], [5, '🌶 5 Extreme']];
+const nsfwActive = F => !!F && ((F.minNsfw || 1) > 1 || (F.maxNsfw || 5) < 5);
+function nsfwRangeText(lo, hi) {
+  lo = Math.max(1, Math.min(5, lo || 1));
+  hi = Math.max(lo, Math.min(5, hi || 5));
+  if (lo <= 1 && hi >= 5) return '1 Innocent – 5 Extreme (All)';
+  if (lo === hi) return `🌶 ${lo} ${NSFW_LBL[lo]} only`;
+  return `🌶 ${lo} ${NSFW_LBL[lo]} – ${hi} ${NSFW_LBL[hi]}`;
+}
+function ratingBadgeText(F) {
+  const nAct = nsfwActive(F), lCnt = F.likes.size;
+  if (!nAct && !lCnt) return '';
+  if (nAct && !lCnt) return F.minNsfw === F.maxNsfw ? '🌶' + F.minNsfw : `${F.minNsfw}–${F.maxNsfw}`;
+  return String(lCnt + (nAct ? 1 : 0));
+}
+function nsfwDualSliderHTML(lo, hi, ctx, title = '🌶 NSFW intensity') {
+  lo = Math.max(1, Math.min(5, lo || 1));
+  hi = Math.max(lo, Math.min(5, hi || 5));
+  const ticks = [[1, '1 Innocent'], [2, '2'], [3, '3'], [4, '4'], [5, '5 Extreme']];
+  return `<div class="ds-box" data-ds="${ctx}">` +
+    `<div class="ds-hdr"><span class="ds-ttl">${esc(title)}</span><span class="ds-val">${esc(nsfwRangeText(lo, hi))}</span></div>` +
+    `<div class="ds-wrap" data-dswrap="${ctx}">` +
+    `<div class="ds-track"><div class="ds-fill" style="left:${(lo - 1) * 25}%;right:${(5 - hi) * 25}%"></div></div>` +
+    `<div class="ds-dots"><i></i><i></i><i></i><i></i><i></i></div>` +
+    `<input class="ds-in ds-min" data-dsrole="min" data-dsctx="${ctx}" type="range" min="1" max="5" step="1" value="${lo}" aria-label="Minimum NSFW" style="z-index:${lo >= 4 ? 5 : 3}">` +
+    `<input class="ds-in ds-max" data-dsrole="max" data-dsctx="${ctx}" type="range" min="1" max="5" step="1" value="${hi}" aria-label="Maximum NSFW" style="z-index:4">` +
+    `</div>` +
+    `<div class="ds-ticks">${ticks.map(([v, lbl]) => `<span class="${v >= lo && v <= hi ? 'on' : ''}" data-dstick="${v}" data-dsctx="${ctx}" style="left:${(v - 1) * 25}%">${lbl}</span>`).join('')}</div>` +
+    `</div>`;
+}
+function syncDualSliderDOM(box, lo, hi) {
+  if (!box) return;
+  const minEl = box.querySelector('.ds-min'), maxEl = box.querySelector('.ds-max');
+  if (minEl) { minEl.value = lo; minEl.style.zIndex = lo >= 4 ? 5 : 3; }
+  if (maxEl) maxEl.value = hi;
+  const fill = box.querySelector('.ds-fill');
+  if (fill) { fill.style.left = ((lo - 1) * 25) + '%'; fill.style.right = ((5 - hi) * 25) + '%'; }
+  const val = box.querySelector('.ds-val');
+  if (val) val.textContent = nsfwRangeText(lo, hi);
+  box.querySelectorAll('.ds-ticks span').forEach(s => {
+    const v = +s.dataset.dstick;
+    s.classList.toggle('on', v >= lo && v <= hi);
+  });
+}
 const SORTS = [
   ['rel', '🔍 Best match ↓', '🔍 ↓'],
   ['cscore', '★ Score ↓', '★ ↓'],
@@ -1046,6 +1089,14 @@ function qHashStr(str) {
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
   return h.toString(36);
 }
+function specNsfwBounds(sp) {
+  if (sp.minNsfw !== undefined || sp.maxNsfw !== undefined) {
+    const lo = Math.max(1, Math.min(5, sp.minNsfw || 1));
+    return [lo, Math.max(lo, Math.min(5, sp.maxNsfw || 5))];
+  }
+  if (Array.isArray(sp.nsfw) && sp.nsfw.length) return [Math.max(1, Math.min(...sp.nsfw)), Math.min(5, Math.max(...sp.nsfw))];
+  return [1, 5];
+}
 function buildQuerySpec(isNarrList = false) {
   const q = $('#q') ? $('#q').value.trim() : '';
   if (isNarrList) {
@@ -1054,7 +1105,8 @@ function buildQuerySpec(isNarrList = false) {
       minScore: Math.round((nf.minScore || 0) * 10) / 10,
       maxScore: Math.round((nf.maxScore ?? 5) * 10) / 10,
       likes: [...nf.likes].sort(),
-      nsfw: [...nf.nsfw].sort((a, b) => a - b),
+      minNsfw: nf.minNsfw || 1,
+      maxNsfw: nf.maxNsfw || 5,
       sort: nf.sort || 'count'
     };
   }
@@ -1075,13 +1127,15 @@ function buildQuerySpec(isNarrList = false) {
     minScore: Math.round((F.minScore || 0) * 10) / 10,
     maxScore: Math.round((F.maxScore ?? 5) * 10) / 10,
     likes: [...F.likes].sort(),
-    nsfw: [...F.nsfw].sort((a, b) => a - b),
+    minNsfw: F.minNsfw || 1,
+    maxNsfw: F.maxNsfw || 5,
     sort: srt,
     mview: isMusicFocus(F) ? musicView : ''
   };
 }
 function qKeyForSpec(spec) { return 'Q:' + qHashStr(JSON.stringify(spec)); }
 function filtObjFromSpec(sp) {
+  const [minNsfw, maxNsfw] = specNsfwBounds(sp);
   return {
     topics: new Set(sp.topics || []),
     kinds: new Set(sp.kinds || []),
@@ -1093,15 +1147,17 @@ function filtObjFromSpec(sp) {
     minScore: sp.minScore ?? 0,
     maxScore: sp.maxScore ?? 5,
     likes: new Set(sp.likes || []),
-    nsfw: new Set(sp.nsfw || []),
+    minNsfw,
+    maxNsfw,
     sort: normSort(sp.sort, 'cscore')
   };
 }
 function evalSavedQuery(sp) {
   if (!sp) return [];
   if (sp.mode === 'narrList') {
-    const bak = { min: nf.min, minScore: nf.minScore, maxScore: nf.maxScore, likes: new Set(nf.likes), nsfw: new Set(nf.nsfw), sort: nf.sort };
-    Object.assign(nf, { min: sp.min || 0, minScore: sp.minScore ?? 0, maxScore: sp.maxScore ?? 5, likes: new Set(sp.likes || []), nsfw: new Set(sp.nsfw || []), sort: sp.sort || 'count' });
+    const [minNsfw, maxNsfw] = specNsfwBounds(sp);
+    const bak = { min: nf.min, minScore: nf.minScore, maxScore: nf.maxScore, likes: new Set(nf.likes), minNsfw: nf.minNsfw, maxNsfw: nf.maxNsfw, sort: nf.sort };
+    Object.assign(nf, { min: sp.min || 0, minScore: sp.minScore ?? 0, maxScore: sp.maxScore ?? 5, likes: new Set(sp.likes || []), minNsfw, maxNsfw, sort: sp.sort || 'count' });
     const res = filterNarrators(fold(sp.q || ''));
     Object.assign(nf, bak);
     return res;
@@ -1144,7 +1200,8 @@ function describeSavedQuery(sp, customName = '') {
     const sb = scoreBadgeText(minS, maxS);
     parts.push('★ ' + (sb === '★' ? `${minS.toFixed(1)}–${maxS.toFixed(1)}` : sb));
   }
-  if (sp.nsfw && sp.nsfw.length) parts.push('🌶 ' + sp.nsfw.join(','));
+  const [minNf, maxNf] = specNsfwBounds(sp);
+  if (minNf > 1 || maxNf < 5) parts.push(minNf === maxNf ? `🌶 ${minNf} ${NSFW_LBL[minNf]}` : `🌶 ${minNf}–${maxNf}`);
   const lMap = { notdone: '✓ Hide done', done: '✓ Done', like: '♥ Liked', dislike: '👎 Bad' };
   (sp.likes || []).forEach(l => { if (lMap[l]) parts.push(lMap[l]); });
   const autoTitle = parts.slice(0, 3).join(sp.tagAll ? ' + ' : ' · ') || '🎧 Default Audio';
@@ -1171,8 +1228,9 @@ function applySavedQuery(key) {
   openDrop = null; subjQuery = ''; limit = 150;
   pushState();
   if (sp.mode === 'narrList') {
+    const [minNsfw, maxNsfw] = specNsfwBounds(sp);
     tab = 'narr'; narrSel = null; $('#q').value = sp.q || '';
-    Object.assign(nf, { min: sp.min || 0, minScore: sp.minScore ?? 0, maxScore: sp.maxScore ?? 5, likes: new Set(sp.likes || []), nsfw: new Set(sp.nsfw || []), sort: normSort(sp.sort, 'count') });
+    Object.assign(nf, { min: sp.min || 0, minScore: sp.minScore ?? 0, maxScore: sp.maxScore ?? 5, likes: new Set(sp.likes || []), minNsfw, maxNsfw, sort: normSort(sp.sort, 'count') });
     render(); scrollTo(0, 0); return;
   }
   if (sp.mode === 'narr' && sp.narr) {
@@ -1296,14 +1354,14 @@ function isMusicFocus(F) {
   return !!F && ((F.kinds.size === 1 && F.kinds.has('m')) || (F.topics.size === 1 && F.topics.has('7 Music')));
 }
 function hasAnyItemFilter(F, q) {
-  return !!(q || F.topics.size || F.kinds.size || F.tags.size || (F.mStyles && F.mStyles.size) || (F.mTempos && F.mTempos.size) || F.durs.size || F.minScore > 0 || F.maxScore < 5 || F.likes.size || F.nsfw.size);
+  return !!(q || F.topics.size || F.kinds.size || F.tags.size || (F.mStyles && F.mStyles.size) || (F.mTempos && F.mTempos.size) || F.durs.size || F.minScore > 0 || F.maxScore < 5 || F.likes.size || nsfwActive(F));
 }
 function resetOneDrop(F, which) {
   if (which === 'type') { F.topics.clear(); F.kinds.clear(); if (F.mStyles) F.mStyles.clear(); if (F.mTempos) F.mTempos.clear(); }
   else if (which === 'subject') { F.tags.clear(); if (F.mStyles) F.mStyles.clear(); if (F.mTempos) F.mTempos.clear(); subjQuery = ''; }
   else if (which === 'duration') F.durs.clear();
   else if (which === 'score') { F.minScore = 0; F.maxScore = 5; }
-  else if (which === 'rating') { F.likes.clear(); F.nsfw.clear(); }
+  else if (which === 'rating') { F.likes.clear(); F.minNsfw = 1; F.maxNsfw = 5; }
 }
 function resetAllItemFilt(F) { ['type', 'subject', 'duration', 'score', 'rating'].forEach(w => resetOneDrop(F, w)); }
 
@@ -1320,6 +1378,7 @@ function filterItems(baseArr, F, q, mode = 'search') {
   const hasMTempos = F.mTempos && F.mTempos.size > 0;
   const durRanges = F.durs.size ? DURS.filter(d => F.durs.has(d[0])) : null;
   const scActive = F.minScore > 0 || F.maxScore < 5;
+  const nfAct = nsfwActive(F), loNf = F.minNsfw || 1, hiNf = F.maxNsfw || 5;
   const res = [];
   for (const it of baseArr) {
     if (activeKinds && !activeKinds.has(it.kind)) continue;
@@ -1339,7 +1398,10 @@ function filterItems(baseArr, F, q, mode = 'search') {
       const sc = catScoreOf(it);
       if (!(sc > 0) || sc < F.minScore - 1e-6 || sc > F.maxScore + 1e-6) continue;
     }
-    if (F.nsfw.size && !F.nsfw.has(nsfwOf(it))) continue;
+    if (nfAct) {
+      const lv = Math.round(nsfwOf(it) || 0);
+      if (lv < loNf || lv > hiNf) continue;
+    }
     if (durRanges) {
       const d = durOf(it);
       if (!durRanges.some(r => d > r[2] && d <= r[3])) continue;
@@ -1417,14 +1479,14 @@ function filterBarHTML(F, res) {
   const subjCnt = F.tags.size + (F.mStyles ? F.mStyles.size : 0) + (F.mTempos ? F.mTempos.size : 0);
   const durCnt = F.durs.size;
   const scBdg = scoreBadgeText(F.minScore, F.maxScore);
-  const ratCnt = F.likes.size + F.nsfw.size;
+  const ratBdg = ratingBadgeText(F);
   const mOnly = isMusicFocus(F);
   let h = `<div class="fwrap"><div class="fbar">` +
     fbtnHTML('type', 'Type', typeCnt) +
     fbtnHTML('subject', 'Subject', subjCnt) +
     fbtnHTML('duration', 'Duration', durCnt) +
     fbtnHTML('score', 'Score', scBdg) +
-    fbtnHTML('rating', 'Rating', ratCnt) +
+    fbtnHTML('rating', 'Rating', ratBdg) +
     `</div>`;
   if (openDrop && ['type', 'subject', 'duration', 'score', 'rating'].includes(openDrop)) {
     let body = '';
@@ -1461,9 +1523,8 @@ function filterBarHTML(F, res) {
         `<button class="ftog done-tog ${F.likes.has('done') ? 'on' : ''}" data-flike="done" type="button">✓ Done only</button>` +
         `<button class="ftog ${F.likes.has('like') ? 'on' : ''}" data-flike="like" type="button">♥ Liked</button>` +
         `<button class="ftog bad-tog ${F.likes.has('dislike') ? 'on' : ''}" data-flike="dislike" type="button">👎 Bad</button>` +
-        `</div><div class="fp-sec">NSFW intensity (toggles)</div><div class="fp-grid2">` +
-        NSFW_FILTS.map(([v, l]) => `<button class="ftog ${F.nsfw.has(v) ? 'on' : ''}" data-fnsfw="${v}" type="button">${l}</button>`).join('') +
-        `</div>`;
+        `</div><div class="fp-sec">NSFW intensity (1 – 5)</div>` +
+        nsfwDualSliderHTML(F.minNsfw, F.maxNsfw, 'item');
     }
     const qOn = isFav(qKeyForSpec(buildQuerySpec(false)));
     h += `<div class="fback" data-fclose="1"></div><div class="fpanel"><div class="fp-body">${body}</div>` +
@@ -1610,6 +1671,7 @@ function filterNarrators(q) {
   const wantLike = nf.likes.has('like'), wantDislike = nf.likes.has('dislike');
   const hb = hideBagger() && !wantDislike;
   const scActive = nf.minScore > 0 || nf.maxScore < 5;
+  const nfOn = nsfwActive(nf);
   const arr = [...narrators.entries()].filter(([n, c]) => {
     const k = 'N:' + n, bad = rateOf(k) === -1, liked = isFav(k);
     const navg = (narrScores.get(n) || {}).avg || 0;
@@ -1622,7 +1684,7 @@ function filterNarrators(q) {
       else if (wantDislike && !bad) return false;
     }
     if (scActive && (!(navg > 0) || navg < nf.minScore - 1e-6 || navg > nf.maxScore + 1e-6)) return false;
-    if (nf.nsfw.size && !nf.nsfw.has(nnf)) return false;
+    if (nfOn && (!(nnf > 0) || nnf < nf.minNsfw || nnf > nf.maxNsfw)) return false;
     return c >= nf.min;
   });
   const nCat = n => (narrScores.get(n) || {}).avg || 0;
@@ -1638,7 +1700,7 @@ function filterNarrators(q) {
 }
 
 function narrListResultsHTML(arr) {
-  const hasNf = nf.min > 0 || nf.minScore > 0 || nf.maxScore < 5 || nf.likes.size || nf.nsfw.size;
+  const hasNf = nf.min > 0 || nf.minScore > 0 || nf.maxScore < 5 || nf.likes.size || nsfwActive(nf);
   return `<div class="hdr"><h3>Narrators <span class="small">${arr.length.toLocaleString('en-US')}</span></h3>` +
     `<div class="hbtns">${hasNf ? '<button class="hdr-reset" data-nfresetall="1" type="button">Reset</button>' : ''}${sortBtn('nsortSel', NSORTS, nf.sort)}</div></div>` +
     (arr.length ? listHTML(arr.slice(0, limit), ([n, c]) => narrRow(n, c), Math.max(0, arr.length - limit)) : '<p class="msg">No narrators match this filter.</p>');
@@ -1661,7 +1723,7 @@ function renderNarr() {
   const arr = filterNarrators(q);
   const stBdg = nf.min > 0 ? nf.min + '+' : '';
   const scBdg = scoreBadgeText(nf.minScore, nf.maxScore);
-  const rtBdg = nf.likes.size + nf.nsfw.size;
+  const rtBdg = ratingBadgeText(nf);
   let fbar = `<div class="fwrap"><div class="fbar" style="grid-template-columns:repeat(3,minmax(0,1fr))">` +
     fbtnHTML('nstories', 'Stories', stBdg) +
     fbtnHTML('nscore', 'Score', scBdg) +
@@ -1685,8 +1747,8 @@ function renderNarr() {
       body = `<div class="fp-sec">Personal (toggles)</div><div class="fp-grid2">` +
         `<button class="ftog ${nf.likes.has('like') ? 'on' : ''}" data-nflike="like" type="button">♥ Liked</button>` +
         `<button class="ftog bad-tog ${nf.likes.has('dislike') ? 'on' : ''}" data-nflike="dislike" type="button">👎 Bad</button>` +
-        `</div><div class="fp-sec">Average NSFW intensity (toggles)</div><div class="fp-grid2">` +
-        NSFW_FILTS.map(([v, l]) => `<button class="ftog ${nf.nsfw.has(v) ? 'on' : ''}" data-nfnsfw="${v}" type="button">${l}</button>`).join('') + `</div>`;
+        `</div><div class="fp-sec">Average NSFW intensity (1 – 5)</div>` +
+        nsfwDualSliderHTML(nf.minNsfw, nf.maxNsfw, 'narr', '🌶 Average NSFW');
     }
     const nqOn = isFav(qKeyForSpec(buildQuerySpec(true)));
     fbar += `<div class="fback" data-fclose="1"></div><div class="fpanel"><div class="fp-body">${body}</div>` +
@@ -1698,7 +1760,45 @@ function renderNarr() {
   view.innerHTML = fbar + `<div id="resArea">${narrListResultsHTML(arr)}</div>`;
 }
 
-/* Live update when editing Score numeric input so iOS keyboard & cursor focus stay untouched */
+/* Live update when editing Score numeric input or dragging NSFW dual slider */
+function syncDropBadge(sel, bdg) {
+  const btn = $(sel);
+  if (!btn) return;
+  btn.classList.toggle('has', !!bdg);
+  let bEl = btn.querySelector('.fbadge');
+  if (bdg) { if (!bEl) { bEl = document.createElement('span'); bEl.className = 'fbadge'; btn.append(bEl); } bEl.textContent = bdg; }
+  else if (bEl) bEl.remove();
+}
+function refreshRatingLive(isNarrList) {
+  const sv = $('.fp-save');
+  if (sv) {
+    const qOn = isFav(qKeyForSpec(buildQuerySpec(isNarrList)));
+    sv.classList.toggle('on', qOn);
+    sv.textContent = qOn ? '♥ Saved' : '♡ Save query';
+  }
+  if (isNarrList) {
+    const arr = filterNarrators(fold($('#q').value.trim()));
+    if ($('#resArea')) $('#resArea').innerHTML = narrListResultsHTML(arr);
+    const done = $('.fp-done'); if (done) done.textContent = `Show ${arr.length.toLocaleString('en-US')} narrators`;
+    syncDropBadge('[data-fdrop="nrating"]', ratingBadgeText(nf));
+    return;
+  }
+  const F = activeItemFilt();
+  const q = $('#q').value.trim();
+  const res = evalActivePool(F);
+  if (tab === 'recent') {
+    const { openRaw, doneRaw } = recentRawLists();
+    const openArr = filterItems(openRaw, recFilt, '', 'recent');
+    const doneArr = filterItems(doneRaw, recFilt, '', 'recent');
+    lastList = openArr.concat(doneArr);
+    if ($('#resArea')) $('#resArea').innerHTML = recentResultsHTML(openRaw, doneRaw, openArr, doneArr);
+  } else {
+    lastList = res;
+    if ($('#resArea')) $('#resArea').innerHTML = tab === 'narr' && narrSel ? narrDetailResultsHTML(res) : searchResultsHTML(q, res);
+  }
+  const done = $('.fp-done'); if (done) done.textContent = `Show ${res.length.toLocaleString('en-US')} results`;
+  syncDropBadge('[data-fdrop="rating"]', ratingBadgeText(F));
+}
 function refreshScoreLive(isNarrList) {
   const syncSaveBtn = () => {
     const sv = $('.fp-save');
@@ -1714,14 +1814,7 @@ function refreshScoreLive(isNarrList) {
     syncSaveBtn();
     const hint = $('#scHint');
     if (hint) hint.textContent = (nf.minScore > 0 || nf.maxScore < 5) ? `Showing narrators scored ${nf.minScore.toFixed(1)} – ${nf.maxScore.toFixed(1)} ★` : '0.0 – 5.0 shows all narrators';
-    const btn = $('[data-fdrop="nscore"]');
-    if (btn) {
-      const bdg = scoreBadgeText(nf.minScore, nf.maxScore);
-      btn.classList.toggle('has', !!bdg);
-      let bEl = btn.querySelector('.fbadge');
-      if (bdg) { if (!bEl) { bEl = document.createElement('span'); bEl.className = 'fbadge'; btn.append(bEl); } bEl.textContent = bdg; }
-      else if (bEl) bEl.remove();
-    }
+    syncDropBadge('[data-fdrop="nscore"]', scoreBadgeText(nf.minScore, nf.maxScore));
     return;
   }
   const F = activeItemFilt();
@@ -1741,14 +1834,7 @@ function refreshScoreLive(isNarrList) {
   syncSaveBtn();
   const hint = $('#scHint');
   if (hint) hint.textContent = (F.minScore > 0 || F.maxScore < 5) ? `Showing rated items between ${F.minScore.toFixed(1)} and ${F.maxScore.toFixed(1)} ★` : '0.0 – 5.0 shows all items (set Min > 0.0 to filter)';
-  const btn = $('[data-fdrop="score"]');
-  if (btn) {
-    const bdg = scoreBadgeText(F.minScore, F.maxScore);
-    btn.classList.toggle('has', !!bdg);
-    let bEl = btn.querySelector('.fbadge');
-    if (bdg) { if (!bEl) { bEl = document.createElement('span'); bEl.className = 'fbadge'; btn.append(bEl); } bEl.textContent = bdg; }
-    else if (bEl) bEl.remove();
-  }
+  syncDropBadge('[data-fdrop="score"]', scoreBadgeText(F.minScore, F.maxScore));
 }
 
 function renderFav() {
@@ -1861,7 +1947,7 @@ document.addEventListener('click', e => {
     const panel = $('.fpanel'); if (panel) panel.remove();
     document.querySelectorAll('.fbtn.open').forEach(b => { b.classList.remove('open'); const c = b.querySelector('.chev'); if (c) c.textContent = '▾'; });
   }
-  const t = e.target.closest('[data-fdrop],[data-fclose],[data-freset],[data-fresetall],[data-fsaveq],[data-editq],[data-shufq],[data-openq],[data-fpreset],[data-fkind],[data-ftopic],[data-ftag],[data-ftagmode],[data-mstyle],[data-mtempo],[data-mview],[data-malb],[data-playmalb],[data-shufmalb],[data-fdur],[data-flike],[data-fnsfw],[data-nflike],[data-nfnsfw],[data-nfreset],[data-nfresetall],[data-togglebad],[data-unbad],[data-shufgrp],[data-grp],[data-playgrp],[data-unrecentg],[data-nmin],[data-unrecent],[data-clearrecent],[data-done],[data-rate],[data-shuffle],[data-fav],[data-it],[data-folder],[data-narr],[data-more],[data-playfolder]');
+  const t = e.target.closest('[data-fdrop],[data-fclose],[data-freset],[data-fresetall],[data-fsaveq],[data-editq],[data-shufq],[data-openq],[data-fpreset],[data-fkind],[data-ftopic],[data-ftag],[data-ftagmode],[data-mstyle],[data-mtempo],[data-mview],[data-malb],[data-playmalb],[data-shufmalb],[data-fdur],[data-flike],[data-dstick],[data-nflike],[data-nfreset],[data-nfresetall],[data-togglebad],[data-unbad],[data-shufgrp],[data-grp],[data-playgrp],[data-unrecentg],[data-nmin],[data-unrecent],[data-clearrecent],[data-done],[data-rate],[data-shuffle],[data-fav],[data-it],[data-folder],[data-narr],[data-more],[data-playfolder]');
   if (!t) return;
   if (t.dataset.fdrop !== undefined) {
     const k = t.dataset.fdrop;
@@ -1991,30 +2077,34 @@ document.addEventListener('click', e => {
     }
     limit = 150; const y = scrollY; render(); scrollTo(0, y); return;
   }
-  if (t.dataset.fnsfw !== undefined) {
-    const F = activeItemFilt(), v = +t.dataset.fnsfw;
-    F.nsfw.has(v) ? F.nsfw.delete(v) : F.nsfw.add(v);
-    limit = 150; const y = scrollY; render(); scrollTo(0, y); return;
+  if (t.dataset.dstick !== undefined) {
+    const ctx = t.dataset.dsctx;
+    if (ctx !== 'item' && ctx !== 'narr') return;
+    const v = Math.max(1, Math.min(5, +t.dataset.dstick || 1));
+    const isNarr = ctx === 'narr';
+    const tgt = isNarr ? nf : activeItemFilt();
+    const dMin = Math.abs(v - tgt.minNsfw), dMax = Math.abs(v - tgt.maxNsfw);
+    if (dMin < dMax || (dMin === dMax && v < tgt.minNsfw)) tgt.minNsfw = Math.min(v, tgt.maxNsfw);
+    else tgt.maxNsfw = Math.max(v, tgt.minNsfw);
+    syncDualSliderDOM(t.closest('.ds-box'), tgt.minNsfw, tgt.maxNsfw);
+    limit = 150;
+    refreshRatingLive(isNarr);
+    return;
   }
   if (t.dataset.nflike !== undefined) {
     const k = t.dataset.nflike;
     nf.likes.has(k) ? nf.likes.delete(k) : nf.likes.add(k);
     limit = 150; const y = scrollY; render(); scrollTo(0, y); return;
   }
-  if (t.dataset.nfnsfw !== undefined) {
-    const v = +t.dataset.nfnsfw;
-    nf.nsfw.has(v) ? nf.nsfw.delete(v) : nf.nsfw.add(v);
-    limit = 150; const y = scrollY; render(); scrollTo(0, y); return;
-  }
   if (t.dataset.nfreset !== undefined) {
     const w = t.dataset.nfreset;
     if (w === 'nstories') nf.min = 0;
     else if (w === 'nscore') { nf.minScore = 0; nf.maxScore = 5; }
-    else if (w === 'nrating') { nf.likes.clear(); nf.nsfw.clear(); }
+    else if (w === 'nrating') { nf.likes.clear(); nf.minNsfw = 1; nf.maxNsfw = 5; }
     limit = 150; const y = scrollY; render(); scrollTo(0, y); return;
   }
   if (t.dataset.nfresetall !== undefined) {
-    nf.min = 0; nf.minScore = 0; nf.maxScore = 5; nf.likes.clear(); nf.nsfw.clear(); openDrop = null;
+    nf.min = 0; nf.minScore = 0; nf.maxScore = 5; nf.likes.clear(); nf.minNsfw = 1; nf.maxNsfw = 5; openDrop = null;
     limit = 150; render(); return;
   }
   if (t.dataset.togglebad !== undefined) { showBadList = !showBadList; const y = scrollY; render(); scrollTo(0, y); return; }
@@ -2104,6 +2194,22 @@ document.addEventListener('focusin', e => {
 });
 document.addEventListener('input', e => {
   const el = e.target;
+  if (el.classList && el.classList.contains('ds-in') && (el.dataset.dsctx === 'item' || el.dataset.dsctx === 'narr')) {
+    const isNarr = el.dataset.dsctx === 'narr';
+    const tgt = isNarr ? nf : activeItemFilt();
+    const v = Math.max(1, Math.min(5, Math.round(parseFloat(el.value || '1'))));
+    if (el.dataset.dsrole === 'min') {
+      tgt.minNsfw = v;
+      if (tgt.maxNsfw < v) tgt.maxNsfw = v;
+    } else {
+      tgt.maxNsfw = v;
+      if (tgt.minNsfw > v) tgt.minNsfw = v;
+    }
+    syncDualSliderDOM(el.closest('.ds-box'), tgt.minNsfw, tgt.maxNsfw);
+    limit = 150;
+    refreshRatingLive(isNarr);
+    return;
+  }
   if (el.id === 'subjSearch') {
     subjQuery = el.value;
     const F = activeItemFilt();
