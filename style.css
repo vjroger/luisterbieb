@@ -119,7 +119,7 @@ ul.list li { display: flex; align-items: center; gap: 8px; padding: 9px 4px; bor
 ul.list li .ic { flex: none; width: 26px; text-align: center; font-size: 18px; }
 ul.list li.r2:not([data-part]) > .ic, ul.list li .ic.hc { position: relative; width: 44px; height: 44px; line-height: 44px; border-radius: 7px; background: var(--bg2); font-size: 20px; }
 ul.list li .ic.hc img { position: absolute; inset: 0; width: 44px; height: 44px; object-fit: cover; border-radius: 7px; background: var(--bg3); }
-ul.list li .ic .tbdg { position: absolute; right: -3px; bottom: -3px; z-index: 2; width: 18px; height: 18px; line-height: 18px; text-align: center; font-size: 11px; font-style: normal; border-radius: 6px; background: rgba(20, 22, 26, .92); border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 1px 4px rgba(0, 0, 0, .65); pointer-events: none; }
+ul.list li .ic .tbdg { position: absolute; right: -3px; bottom: -4px; z-index: 2; width: 16px; height: 16px; line-height: 16px; text-align: center; font-size: 11px; font-style: normal; border-radius: 99px; background: #222222; pointer-events: none; }
 ul.list li .tx .ln { display: block; font-size: 13px; color: var(--mut); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 ul.list li .tx .ln .who { margin-top: 0; padding: 0; }
 ul.list li .tx > b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
