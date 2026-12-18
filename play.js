@@ -1993,6 +1993,47 @@ window.LBPlay = (() => {
     </div>`;
   }
 
+  let mPick = { style: '', tempo: '' };
+  function renderMusicModal() {
+    const ms = (window.LBApp && window.LBApp.musicSummary) ? window.LBApp.musicSummary() : { total: 0, styles: [], tempos: [], countFor: () => 0, now: null };
+    const matchCnt = ms.countFor(mPick.style, mPick.tempo);
+    return `<div class="p-modal-back">
+      <div class="p-modal">
+        <div class="pm-hdr"><h3>🎵 Bedroom Music Mixer</h3><button class="icon" data-pclose="1" type="button">✕</button></div>
+        <p class="small">Set sensual background music while you play — music keeps streaming seamlessly across all 8 games.</p>
+        ${ms.now ? `<div class="consent-status" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <div style="min-width:0"><b style="display:block;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ms.now.paused ? '⏸' : '🎵'} ${esc(ms.now.title)}</b>
+          <span class="small">${esc([ms.now.style, ms.now.tempo, ms.now.bpm ? ms.now.bpm + ' BPM' : ''].filter(Boolean).join(' · '))}</span></div>
+          <div style="display:flex;gap:5px;flex:none">
+            <button class="p-act" data-pmtoggle="1" type="button">${ms.now.paused ? '▶︎' : '❚❚'}</button>
+            <button class="p-act" data-pmnext="1" type="button">⏭</button>
+          </div>
+        </div>` : ''}
+        <div class="fp-sec">1-Tap Instant Moods</div>
+        <div class="consent-grid">
+          <button class="c-chip" data-pmpreset="R&B & Soul|Slow" type="button"><span>🎹 Slow R&amp;B Burn</span><b>&lt;85</b></button>
+          <button class="c-chip" data-pmpreset="Jazz & Lounge|Slow" type="button"><span>🎷 Foreplay Jazz</span><b>&lt;85</b></button>
+          <button class="c-chip" data-pmpreset="Ambient & Tantric|Slow" type="button"><span>🌌 Tantric Slow</span><b>&lt;85</b></button>
+          <button class="c-chip" data-pmpreset="Jazz & Lounge|Mid-tempo" type="button"><span>🥂 Lounge Groove</span><b>85+</b></button>
+        </div>
+        <div class="fp-sec">Custom Style</div>
+        <div class="fp-grid">
+          <button class="ftog ${!mPick.style ? 'on' : ''}" data-pmstyle="" type="button">✨ All (${ms.total})</button>
+          ${ms.styles.map(s => `<button class="ftog ${mPick.style === s.name ? 'on' : ''}" data-pmstyle="${esc(s.name)}" type="button">${s.icon} ${esc(s.name)} <span class="cnt">${s.count}</span></button>`).join('')}
+        </div>
+        <div class="fp-sec">Custom Tempo (BPM)</div>
+        <div class="fp-grid">
+          <button class="ftog ${!mPick.tempo ? 'on' : ''}" data-pmtempo="" type="button">♩ Any</button>
+          ${ms.tempos.map(t => `<button class="ftog ${mPick.tempo === t.key ? 'on' : ''}" data-pmtempo="${t.key}" type="button">${t.label} <span class="cnt">${t.count}</span></button>`).join('')}
+        </div>
+        <div class="pm-foot">
+          <button class="hdr-reset" data-pmopen="1" type="button">Open Music Library →</button>
+          <button class="fp-done" data-pmplay="1" type="button" ${!matchCnt ? 'disabled' : ''}>🔀 Play Mix (${matchCnt})</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
   /* ========================================================================
      MAIN PLAY HUB RENDER & EVENT DELEGATION
      ======================================================================== */
@@ -2010,9 +2051,12 @@ window.LBPlay = (() => {
     if (pair && !ws) connectSync();
 
     const eff = effectiveConsent();
-    const pairLabel = !pair ? '📷 Link Partner (QR)' : (peerOnline ? '🟢 Live Linked' : '🟣 Partner Linked');
+    const ms = (window.LBApp && window.LBApp.musicSummary) ? window.LBApp.musicSummary() : { total: 0, now: null };
+    const hasMusic = ms.total > 0;
+    const pairLabel = !pair ? (hasMusic ? '📷 Link QR' : '📷 Link Partner (QR)') : (peerOnline ? '🟢 Live' : '🟣 Linked');
     const limCount = eff.blocked.size;
-    const boundLabel = `🛡️ Boundaries${limCount || eff.maxNsfw < 5 ? ` (${limCount ? limCount + '🚫·' : ''}≤🌶${eff.maxNsfw})` : ''}`;
+    const boundLabel = `🛡️ ${hasMusic ? 'Limits' : 'Boundaries'}${limCount || eff.maxNsfw < 5 ? ` (${limCount ? limCount + '🚫·' : ''}≤🌶${eff.maxNsfw})` : ''}`;
+    const musicLabel = ms.now && !ms.now.paused ? '🎵 Playing' : '🎵 Music';
 
     let body = '';
     if (curGame === '8ball') body = render8Ball();
@@ -2025,9 +2069,10 @@ window.LBPlay = (() => {
     else if (curGame === 'profile') body = renderProfile();
 
     container.innerHTML = `<div class="play-wrap">
-      <div class="play-toprow">
+      <div class="play-toprow${hasMusic ? ' cols3' : ''}">
         <button class="ptop-btn ${pair ? (peerOnline ? 'live' : 'linked') : ''}" data-pmodal="pair" type="button">${pairLabel}</button>
         <button class="ptop-btn ${limCount || eff.maxNsfw < 5 ? 'active' : ''}" data-pmodal="consent" type="button">${boundLabel}</button>
+        ${hasMusic ? `<button class="ptop-btn ${ms.now && !ms.now.paused ? 'active' : ''}" data-pmodal="music" type="button">${musicLabel}</button>` : ''}
       </div>
       <div class="play-nav">
         ${GAMES.map(([k, ic, lbl]) => `<button class="pnav-btn ${curGame === k ? 'on' : ''}" data-pgame="${k}" type="button"><i>${ic}</i><span>${lbl}</span></button>`).join('')}
@@ -2035,6 +2080,7 @@ window.LBPlay = (() => {
       ${body}
       ${modal === 'pair' ? renderPairModal() : ''}
       ${modal === 'consent' ? renderConsentModal() : ''}
+      ${modal === 'music' ? renderMusicModal() : ''}
     </div>`;
   }
 
@@ -2045,6 +2091,7 @@ window.LBPlay = (() => {
     }
     const el = e.target.closest(
       '[data-pgame],[data-pmodal],[data-pclose],[data-pairshare],[data-pairscan],[data-pairpaste],[data-pairreset],' +
+      '[data-pmstyle],[data-pmtempo],[data-pmpreset],[data-pmplay],[data-pmtoggle],[data-pmnext],[data-pmopen],' +
       '[data-ctab],[data-cmax],[data-climit],[data-cresetbad],[data-pbook],[data-pspeak],[data-pvote],' +
       '[data-g1deck],[data-g1spice],[data-g1shake],[data-g2flip],[data-g2flipall],[data-g2lock],[data-g2redraw],[data-g2new],' +
       '[data-g3mode],[data-g3spin],[data-g3hold],[data-g3slotspin],' +
@@ -2059,6 +2106,23 @@ window.LBPlay = (() => {
     if (el.dataset.pgame) { curGame = el.dataset.pgame; LS.set('lb_pgame', curGame); rerenderIfPlay(); return; }
     if (el.dataset.pmodal) { stopQrScanner(); modal = el.dataset.pmodal; rerenderIfPlay(); return; }
     if (el.dataset.pclose) { stopQrScanner(); modal = null; rerenderIfPlay(); return; }
+
+    // Music modal actions
+    if (el.dataset.pmstyle !== undefined) { mPick.style = el.dataset.pmstyle; rerenderIfPlay(); return; }
+    if (el.dataset.pmtempo !== undefined) { mPick.tempo = el.dataset.pmtempo; rerenderIfPlay(); return; }
+    if (el.dataset.pmpreset) {
+      const [st, tp] = el.dataset.pmpreset.split('|');
+      mPick = { style: st, tempo: tp };
+      if (window.LBApp && window.LBApp.playMusicMix) window.LBApp.playMusicMix(mPick);
+      modal = null; rerenderIfPlay(); return;
+    }
+    if (el.dataset.pmplay) {
+      if (window.LBApp && window.LBApp.playMusicMix) window.LBApp.playMusicMix(mPick);
+      modal = null; rerenderIfPlay(); return;
+    }
+    if (el.dataset.pmtoggle) { if (window.LBApp && window.LBApp.toggleAudio) window.LBApp.toggleAudio(); setTimeout(rerenderIfPlay, 60); return; }
+    if (el.dataset.pmnext) { if (window.LBApp && window.LBApp.nextMusicTrack) window.LBApp.nextMusicTrack(); setTimeout(rerenderIfPlay, 60); return; }
+    if (el.dataset.pmopen) { modal = null; if (window.LBApp && window.LBApp.openMusicTab) window.LBApp.openMusicTab(mPick); return; }
 
     // Pair modal actions
     if (el.dataset.pairshare) {

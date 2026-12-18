@@ -1,5 +1,5 @@
 /* Luisterbieb service worker: app offline starten + audio van Google Drive streamen met het inlogtoken. */
-const VERSION = 'lb-23';
+const VERSION = 'lb-24';
 const SHELL = ['./', 'index.html', 'app.js', 'reader.js', 'play.js', 'style.css', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const MIME = { mp3: 'audio/mpeg', m4a: 'audio/mp4', m4b: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac',
   ogg: 'audio/ogg', opus: 'audio/ogg', webm: 'audio/webm', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime' };
@@ -22,7 +22,7 @@ self.addEventListener('message', e => {
 
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
-  if (u.origin !== location.origin) return;
+  if (u.origin !== location.origin || u.pathname.includes('/luisterapp-index/')) return;
   const m = u.pathname.match(/\/stream\/([^/]+)\/(\d+)\/([^/]+)$/);
   if (m) { e.respondWith(stream(e.request, m[1], +m[2], decodeURIComponent(m[3]))); return; }
   const th = u.pathname.match(/\/thumb\/([\w-]+)$/);
