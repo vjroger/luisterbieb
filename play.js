@@ -2005,8 +2005,9 @@ window.LBPlay = (() => {
           <div style="min-width:0"><b style="display:block;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ms.now.paused ? '⏸' : '🎵'} ${esc(ms.now.title)}</b>
           <span class="small">${esc([ms.now.style, ms.now.tempo, ms.now.bpm ? ms.now.bpm + ' BPM' : ''].filter(Boolean).join(' · '))}</span></div>
           <div style="display:flex;gap:5px;flex:none">
-            <button class="p-act" data-pmtoggle="1" type="button">${ms.now.paused ? '▶︎' : '❚❚'}</button>
-            <button class="p-act" data-pmnext="1" type="button">⏭</button>
+            <button class="p-act" data-pmprev="1" type="button" aria-label="Previous">⏮</button>
+            <button class="p-act" data-pmtoggle="1" type="button" aria-label="Play / Pause">${ms.now.paused ? '▶︎' : '❚❚'}</button>
+            <button class="p-act" data-pmnext="1" type="button" aria-label="Next">⏭</button>
           </div>
         </div>` : ''}
         <div class="fp-sec">1-Tap Instant Moods</div>
@@ -2091,7 +2092,7 @@ window.LBPlay = (() => {
     }
     const el = e.target.closest(
       '[data-pgame],[data-pmodal],[data-pclose],[data-pairshare],[data-pairscan],[data-pairpaste],[data-pairreset],' +
-      '[data-pmstyle],[data-pmtempo],[data-pmpreset],[data-pmplay],[data-pmtoggle],[data-pmnext],[data-pmopen],' +
+      '[data-pmstyle],[data-pmtempo],[data-pmpreset],[data-pmplay],[data-pmprev],[data-pmtoggle],[data-pmnext],[data-pmopen],' +
       '[data-ctab],[data-cmax],[data-climit],[data-cresetbad],[data-pbook],[data-pspeak],[data-pvote],' +
       '[data-g1deck],[data-g1spice],[data-g1shake],[data-g2flip],[data-g2flipall],[data-g2lock],[data-g2redraw],[data-g2new],' +
       '[data-g3mode],[data-g3spin],[data-g3hold],[data-g3slotspin],' +
@@ -2120,6 +2121,7 @@ window.LBPlay = (() => {
       if (window.LBApp && window.LBApp.playMusicMix) window.LBApp.playMusicMix(mPick);
       modal = null; rerenderIfPlay(); return;
     }
+    if (el.dataset.pmprev) { if (window.LBApp && window.LBApp.prevMusicTrack) window.LBApp.prevMusicTrack(); setTimeout(rerenderIfPlay, 60); return; }
     if (el.dataset.pmtoggle) { if (window.LBApp && window.LBApp.toggleAudio) window.LBApp.toggleAudio(); setTimeout(rerenderIfPlay, 60); return; }
     if (el.dataset.pmnext) { if (window.LBApp && window.LBApp.nextMusicTrack) window.LBApp.nextMusicTrack(); setTimeout(rerenderIfPlay, 60); return; }
     if (el.dataset.pmopen) { modal = null; if (window.LBApp && window.LBApp.openMusicTab) window.LBApp.openMusicTab(mPick); return; }

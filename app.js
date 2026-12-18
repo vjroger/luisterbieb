@@ -772,7 +772,10 @@ audio.addEventListener('ended', () => {
   savePos(true, true);
   if (player.sleepEnd) { player.sleepEnd = false; sleepIdx = 0; renderPlayer(); toast('Sleep timer: end of track'); return; }
   const nx = nextInQueue();
-  if (nx && LS.get('lb_auto', true)) play(nx, player.queue, true);
+  if (nx && LS.get('lb_auto', true)) { play(nx, player.queue, true); return; }
+  if (!nx && player.shuffle && player.item && player.item.kind === 'm' && player.pool && player.pool.length > 1 && LS.get('lb_auto', true)) {
+    shuffle(player.pool, 'story');
+  }
 });
 function nextInQueue() {
   for (let i = player.qi + 1; i < player.queue.length; i++) {
@@ -804,8 +807,41 @@ function updateMeta() {
   set('seekto', d => { audio.currentTime = d.seekTime; });
 }
 function skip(s) { audio.currentTime = Math.max(0, Math.min((audio.duration || 0) - 1, audio.currentTime + s)); savePos(true); }
-function prevTrack() { if (audio.currentTime > 10 || player.qi <= 0) { audio.currentTime = 0; return; } play(player.queue[player.qi - 1], player.queue, true); }
-function nextTrack() { const nx = nextInQueue(); if (nx) play(nx, player.queue, true); else toast('No next track'); }
+function itemQueue(it) {
+  if (it.g && grouping()) return it.g.items;
+  if (it.kind === 'm' && lastList.includes(it)) {
+    const mq = lastList.filter(isPlayable);
+    if (mq.length > 1) return mq;
+  }
+  return folderQueue(it);
+}
+function ensureNavQueue() {
+  const it = player.item;
+  if (!it || player.queue.length > 1) return;
+  const vis = lastList.filter(isPlayable);
+  if (vis.length > 1 && vis.includes(it)) {
+    player.queue = vis;
+    player.qi = vis.indexOf(it);
+  }
+}
+function prevTrack() {
+  if (!player.item) return;
+  if (audio.currentTime > 10) { audio.currentTime = 0; savePos(true); return; }
+  ensureNavQueue();
+  if (player.qi <= 0) { audio.currentTime = 0; savePos(true); return; }
+  play(player.queue[player.qi - 1], player.queue, true);
+}
+function nextTrack() {
+  if (!player.item) return;
+  ensureNavQueue();
+  const nx = nextInQueue();
+  if (nx) { play(nx, player.queue, true); return; }
+  if (player.shuffle && player.item.kind === 'm' && player.pool && player.pool.length > 1) {
+    shuffle(player.pool, 'story');
+    return;
+  }
+  toast('No next track');
+}
 
 /* ---------------- weergave ---------------- */
 let tab = 'search', browsePath = '', narrSel = null, limit = 150, openDrop = null, subjQuery = '', filtSeeded = false;
@@ -1781,6 +1817,9 @@ function renderPlayer() {
   const mSub = it.kind === 'm' ? [it.style, it.tempo, it.bpm ? it.bpm + ' BPM' : ''].filter(Boolean).join(' · ') : '';
   $('#miniTitle').textContent = it.title;
   $('#miniPlay').textContent = playing ? '❚❚' : '▶︎'; $('#plPlay').textContent = playing ? '❚❚' : '▶︎';
+  const hasVisPool = player.queue.length <= 1 && lastList.includes(it) && lastList.filter(isPlayable).length > 1;
+  const canNext = !!(nextInQueue() || hasVisPool || (player.shuffle && it.kind === 'm' && player.pool && player.pool.length > 1));
+  if ($('#miniNext')) $('#miniNext').classList.toggle('dim', !canNext);
   $('#plTitle').textContent = it.title;
   const g = it.g, cover = it.cover || (g && g.cover), desc = it.desc || (g && g.desc);
   const pc = $('#plCover');
@@ -2048,7 +2087,7 @@ document.addEventListener('click', e => {
     t.classList.toggle('on', on); t.textContent = t.textContent.includes('Favorite') ? (on ? '♥ Favorite' : '♡ Favorite') : (on ? '♥' : '♡');
     return;
   }
-  if (t.dataset.it !== undefined) { openDrop = null; const it = items[+t.dataset.it]; openItem(it, it.g && grouping() ? it.g.items : folderQueue(it)); return; }
+  if (t.dataset.it !== undefined) { openDrop = null; const it = items[+t.dataset.it]; openItem(it, itemQueue(it)); return; }
   if (t.dataset.folder !== undefined) { openDrop = null; pushState(); tab = 'browse'; browsePath = t.dataset.folder; limit = 150; render(); scrollTo(0, 0); return; }
   if (t.dataset.narr !== undefined) { openDrop = null; pushState(); tab = 'narr'; narrSel = t.dataset.narr; limit = 150; render(); scrollTo(0, 0); return; }
   if (t.dataset.more) { limit += 300; render(); return; }
@@ -2123,8 +2162,10 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
 });
 let qT;
 $('#q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { openDrop = null; if (tab !== 'narr' || narrSel) { tab = 'search'; narrSel = null; } limit = 150; render(); }, 220); });
-$('#mini').onclick = e => { if (e.target.id === 'miniPlay') return; $('#player').hidden = false; renderPlayer(); };
-$('#miniPlay').onclick = () => { audio.paused ? audio.play() : audio.pause(); };
+$('#mini').onclick = e => { if (e.target.closest('.mctrl')) return; $('#player').hidden = false; renderPlayer(); };
+$('#miniPrev').onclick = e => { e.stopPropagation(); prevTrack(); };
+$('#miniPlay').onclick = e => { e.stopPropagation(); audio.paused ? audio.play() : audio.pause(); };
+$('#miniNext').onclick = e => { e.stopPropagation(); nextTrack(); };
 $('#plPlay').onclick = () => { audio.paused ? audio.play() : audio.pause(); };
 $('#plClose').onclick = () => { $('#player').hidden = true; render(); };
 $('#plBack').onclick = () => skip(-30);
@@ -2232,9 +2273,13 @@ window.LBApp = {
   loadPlayDecks,
   hasDrive: () => !!(DEV || Auth.token() || Auth.canRefresh()),
   openPlay() { openDrop = null; stack.length = 0; tab = 'play'; render(); },
-  openBookPage(bookId, page) {
-    const it = itemById.get(bookId);
-    if (it && window.Reader) { Reader.open(it, { page: page || 1 }); return true; }
+  openBookPage(bookId, page, title) {
+    let it = itemById.get(bookId);
+    const rd = (typeof Reader !== 'undefined' && Reader) || window.Reader;
+    if (!it && rd && (DEV || Auth.token() || Auth.canRefresh())) {
+      it = { id: bookId, title: title || 'eBook', ext: 'pdf', kind: 'b', cscore: 0, ccount: 0, nsfw: 0, f: { parts: [] } };
+    }
+    if (it && rd) { rd.open(it, { page: +page || 1 }); return true; }
     if (Auth.token() || Auth.canRefresh()) { window.open(`https://drive.google.com/file/d/${encodeURIComponent(bookId)}/view`, '_blank'); return true; }
     toast('Connect Google Drive on the main phone to open the full source eBook.', 4000);
     return false;
@@ -2261,6 +2306,7 @@ window.LBApp = {
     if (audio.paused) audio.play().catch(() => {}); else audio.pause();
     return !audio.paused;
   },
+  prevMusicTrack() { prevTrack(); },
   nextMusicTrack() { nextTrack(); },
   openMusicTab(opts = {}) {
     openDrop = null; stack.length = 0; tab = 'search';
@@ -2299,7 +2345,7 @@ async function start(forceIndex) {
   sync().then(() => { if (tab === 'fav' || tab === 'recent') render(); }).catch(e => console.warn('sync', e));
   const cur = LS.get('lb_cur');
   const it = cur && itemById.get(cur.id);
-  if (it && !player.item) play(it, folderQueue(it), false);
+  if (it && !player.item) play(it, it.g && grouping() ? it.g.items : folderQueue(it), false);
   render();
 }
 

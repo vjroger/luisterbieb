@@ -164,11 +164,11 @@ ul.list li[data-part].r2 { padding-left: 26px; }
 #plDescW summary { cursor: pointer; color: var(--acc2); }
 #plDesc { white-space: pre-line; line-height: 1.45; }
 #player:has(#plCover:not([hidden])) .art { display: none; }
-#reader { display: flex; flex-direction: column; }
+#reader { display: flex; flex-direction: column; overflow: hidden; }
 #reader[hidden] { display: none; }
 #rdTitle { margin: 6px 40px 2px 0; font-size: 18px; }
 #rdChap { margin: 0 0 6px; }
-#rdText { flex: 1; overflow-y: auto; font-size: 18px; line-height: 1.55; padding: 4px 2px 20px; font-family: Georgia, 'Times New Roman', serif; }
+#rdText { flex: 1; min-height: 0; overflow-y: auto; font-size: 18px; line-height: 1.55; padding: 4px 2px 20px; font-family: Georgia, 'Times New Roman', serif; }
 #rdText p { margin: 0 0 .8em; color: #c9c9d1; border-radius: 6px; padding: 2px 4px; }
 #rdText p.now { background: #3a2a40; color: #fff; }
 #rdBar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 10px 0 4px; }
@@ -198,11 +198,16 @@ ul.list li .fav.on { color: var(--acc); background: none; }
 #tabs button span { font-size: 10px; white-space: nowrap; }
 #tabs button.on { color: var(--acc2); background: none; }
 #mini { position: fixed; left: 0; right: 0; bottom: calc(58px + var(--safe-b)); z-index: 6; background: var(--bg3); cursor: pointer; }
-#mini .row { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; }
+#mini .row { display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 12px; }
 #miniText { flex: 1; min-width: 0; }
 #miniText b, #miniText small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #miniText b { font-size: 14px; }
 #miniText small { font-size: 12px; color: var(--mut); }
+#mini .mctrl { flex: none; display: flex; align-items: center; gap: 2px; }
+#mini .mctrl button.icon { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; color: var(--fg); }
+#mini .mctrl button.icon:active { background: rgba(255, 255, 255, .12); }
+#mini .mctrl button.icon.dim { opacity: .38; }
+#mini #miniPlay { width: 42px; height: 42px; font-size: 24px; }
 #miniProg { height: 2px; background: var(--bg2); }
 #miniProg div { height: 100%; width: 0; background: var(--acc); }
 .sheet { position: fixed; inset: 0; z-index: 10; background: var(--bg); overflow-y: auto;

@@ -134,11 +134,17 @@ const Reader = (() => {
     const box = $('#rdText');
     box.classList.add('pages');
     if (pageObs) pageObs.disconnect();
+    const n = pdfDoc.numPages;
+    const targetPg = Math.min(n, Math.max(1, Math.round(+(startPage || 1))));
     const first = await pdfDoc.getPage(1);
     const vp1 = first.getViewport({ scale: 1 });
-    const n = pdfDoc.numPages;
-    box.innerHTML = Array.from({ length: n }, (_, i) => `<div class="pg" data-n="${i + 1}" style="aspect-ratio:${vp1.width}/${vp1.height}"><span>${i + 1}</span></div>`).join('');
-    const W = box.clientWidth - 8;
+    const bodyPg = n >= 2 ? await pdfDoc.getPage(targetPg > 1 ? targetPg : 2) : first;
+    const vpBody = bodyPg.getViewport({ scale: 1 });
+    box.innerHTML = Array.from({ length: n }, (_, i) => {
+      const vp = i === 0 ? vp1 : vpBody;
+      return `<div class="pg" data-n="${i + 1}" style="aspect-ratio:${vp.width}/${vp.height}"><span>${i + 1}</span></div>`;
+    }).join('');
+    const W = Math.max(200, box.clientWidth - 8);
     const busy = new Set();
     pageObs = new IntersectionObserver(async ents => {
       for (const e of ents) {
@@ -164,15 +170,22 @@ const Reader = (() => {
     }, { root: box, rootMargin: '800px 0px' });
     box.querySelectorAll('.pg').forEach(el => pageObs.observe(el));
     const pgs = [...box.querySelectorAll('.pg')];
+    $('#rdChap').textContent = targetPg > 1 ? `Page ${targetPg} of ${n}` : `${n} ${n === 1 ? 'page' : 'pages'}`;
+    const jumpToTarget = () => {
+      const tgt = box.querySelector(`.pg[data-n="${targetPg}"]`);
+      if (tgt) box.scrollTop = Math.max(0, tgt.offsetTop - 4);
+    };
+    jumpToTarget();
+    requestAnimationFrame(() => {
+      jumpToTarget();
+      if (targetPg > 1) savePage(targetPg, n);
+    });
     box.onscroll = () => {  // welke pagina staat er nu in beeld (bovenste derde van het scherm)
       if (box.dataset.t) return; box.dataset.t = 1;
       setTimeout(() => { delete box.dataset.t; const y = box.scrollTop + box.clientHeight / 3; let lo = 0, hi = pgs.length - 1;
         while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (pgs[mid].offsetTop <= y) lo = mid; else hi = mid - 1; }
         savePage(lo + 1, n); }, 400);
     };
-    const tgt = box.querySelector(`.pg[data-n="${startPage || 1}"]`);
-    if (tgt) tgt.scrollIntoView({ block: 'start' });
-    $('#rdChap').textContent = `${n} ${n === 1 ? 'page' : 'pages'}`;
   }
   let lastSaved = 0;
   function savePage(k, n) {
@@ -239,6 +252,14 @@ const Reader = (() => {
   }
 
   async function load(it) {
+    if (typeof DEV !== 'undefined' && DEV) {
+      const dr = await fetch(`../luisterapp-index/new_books/${encodeURIComponent(it.id)}.${encodeURIComponent(it.ext)}`);
+      if (dr.ok) {
+        const buf = await dr.arrayBuffer();
+        if (it.ext === 'epub') return parseEpub(buf);
+        if (it.ext === 'pdf') return parsePdf(buf);
+      }
+    }
     const cache = await caches.open('lb-books');
     const key = new Request('./__book/' + it.id);
     let r = await cache.match(key);
@@ -250,7 +271,10 @@ const Reader = (() => {
       r = new Response(buf);
     }
     const buf = await r.arrayBuffer();
-    const ext = it.ext;
+    const u8 = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
+    const isPdf = u8[0] === 0x25 && u8[1] === 0x50 && u8[2] === 0x44 && u8[3] === 0x46;
+    const isZip = u8[0] === 0x50 && u8[1] === 0x4B;
+    const ext = isPdf ? 'pdf' : (isZip && it.ext === 'pdf' ? 'epub' : it.ext);
     if (ext === 'epub') return parseEpub(buf);
     if (ext === 'pdf') return parsePdf(buf);
     if (ext === 'docx') return parseDocx(buf);
@@ -474,3 +498,4 @@ const Reader = (() => {
 
   return { open, supported: it => SUPPORTED.has(it.ext), isOpen: () => !R().hidden, close: () => $('#rdClose').onclick() };
 })();
+window.Reader = Reader;
