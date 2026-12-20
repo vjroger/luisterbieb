@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Luisterbieb">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
 <title>Luisterbieb</title>
 </head>
 <body>
@@ -34,9 +34,11 @@
     </div>
   </div>
   <div id="miniTempo" class="mtempo" hidden>
+    <button id="miniBad" class="mt-act bad" type="button" aria-label="Never play again" title="Never play again (skip)">👎</button>
     <button id="miniSlower" type="button" title="Queue slower next track (tap again to skip now)">🐢 Slower</button>
     <button id="miniTempoMid" type="button" title="Current BPM / cancel queued tempo shift">♩ —</button>
     <button id="miniFaster" type="button" title="Queue faster next track (tap again to skip now)">💃 Faster</button>
+    <button id="miniFav" class="mt-act fav" type="button" aria-label="Hear more often" title="Hear more often">♡</button>
   </div>
 </div>
 
@@ -137,9 +139,9 @@
 <div id="toast" hidden></div>
 <audio id="audio" preload="metadata" playsinline></audio>
 
-<script src="config.js?v=30"></script>
-<script src="app.js?v=30"></script>
-<script src="reader.js?v=30"></script>
-<script src="play.js?v=30"></script>
+<script src="config.js?v=31"></script>
+<script src="app.js?v=31"></script>
+<script src="reader.js?v=31"></script>
+<script src="play.js?v=31"></script>
 </body>
 </html>

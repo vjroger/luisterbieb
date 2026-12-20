@@ -779,9 +779,47 @@ function pickMusicByTempo(dir, excludeId = '') {
     const base = fresh.length ? fresh : matched;
     const sweet = base.filter(x => { const d = Math.abs(x.bpm - curBpm); return d >= 4 && d <= 24; });
     const cands = sweet.length ? sweet : base.slice().sort((a, b) => Math.abs(a.bpm - curBpm) - Math.abs(b.bpm - curBpm)).slice(0, 8);
-    return cands[Math.floor(Math.random() * cands.length)];
+    let tot = 0;
+    const wts = cands.map(x => { const w = isFav(x.id) ? 3 : 1; tot += w; return w; });
+    let r = Math.random() * tot;
+    for (let i = 0; i < cands.length; i++) { r -= wts[i]; if (r <= 0) return cands[i]; }
+    return cands[cands.length - 1];
   }
   return null;
+}
+function likeCurrentTrack() {
+  const it = player.item; if (!it) return false;
+  const on = toggleFav(it.id);
+  renderPlayer();
+  if ($('#player').hidden && tab !== 'play') { const y = scrollY; render(); scrollTo(0, y); }
+  toast(on ? (it.kind === 'm' ? '♥ Liked — will play more often' : '♥ Added to Favorites') : 'Removed from Favorites');
+  return on;
+}
+function banCurrentTrack() {
+  const it = player.item; if (!it) return;
+  const key = it.id, before = rateOf(key), beforeFav = isFav(key), prevQueue = player.queue;
+  setRate(key, -1);
+  // Immediately skip to next track so you never hear another second of it
+  if (it.kind === 'm' && player.queuedNext && player.queuedNext.id !== key) {
+    playQueuedNext();
+  } else {
+    ensureNavQueue();
+    const nx = nextInQueue();
+    if (nx && nx.id !== key) play(nx, player.queue, true);
+    else if (it.kind === 'm') {
+      const alt = pickMusicByTempo(1, key) || pickMusicByTempo(-1, key) || items.find(x => x.kind === 'm' && x.id !== key && !isBagger(x));
+      if (alt) play(alt, player.queue, true); else audio.pause();
+    } else audio.pause();
+  }
+  if ($('#player').hidden && tab !== 'play') { const y = scrollY; render(); scrollTo(0, y); }
+  toast('👎 Never play again — skipped', 7000, ['Undo', () => {
+    S.rate[key] = { v: before, at: Date.now() };
+    if (beforeFav) S.fav[key] = { on: true, at: Date.now() };
+    touch();
+    play(it, prevQueue, true);
+    if ($('#player').hidden && tab !== 'play') { const y = scrollY; render(); scrollTo(0, y); }
+    toast('Restored');
+  }]);
 }
 function playQueuedNext() {
   const cand = player.queuedNext;
@@ -1365,10 +1403,13 @@ function okItem(it) { return isPlayable(it) && !isBagger(it) && !(it.g && rateOf
 function shuffleQueue(list, mode) {
   const allMusic = list.length > 0 && list.every(x => x.kind === 'm');
   if (allMusic) {
-    let pool = list.filter(it => okItem(it) && !listened(it));
-    if (!pool.length) pool = list.filter(okItem);
-    rnd(pool);
-    return { q: pool.slice(0, 1000), n: pool.length };
+    const pool = list.filter(okItem);
+    const weighted = pool.map(it => {
+      const w = isFav(it.id) ? 3 : (listened(it) ? 0.65 : 1);
+      return { it, k: Math.pow(Math.random() || 1e-9, 1 / w) };
+    });
+    weighted.sort((a, b) => b.k - a.k);
+    return { q: weighted.slice(0, 1000).map(x => x.it), n: pool.length };
   }
   const useG = grouping();
   if (mode === 'story' || !useG) {
@@ -2006,14 +2047,18 @@ function renderPlayer() {
     $('#miniTempo').hidden = !isM;
     document.body.classList.toggle('has-mini-m', isM);
     if (isM) {
-      const qn = player.queuedNext, dir = player.nextTempo;
+      const qn = player.queuedNext, dir = player.nextTempo, liked = isFav(it.id);
       $('#miniSlower').classList.toggle('on', dir === -1);
       $('#miniFaster').classList.toggle('on', dir === 1);
+      if ($('#miniFav')) {
+        $('#miniFav').textContent = liked ? '♥' : '♡';
+        $('#miniFav').classList.toggle('on', liked);
+      }
       const mid = $('#miniTempoMid');
       mid.classList.toggle('queued', !!qn);
       if (qn) {
         const diff = qn.bpm - estBpm(it);
-        mid.textContent = `Next: ${dir < 0 ? '🐢' : '💃'} ${qn.bpm} BPM (${diff > 0 ? '+' : ''}${diff}) ✕`;
+        mid.textContent = `→ ${qn.bpm} (${diff > 0 ? '+' : ''}${diff}) ✕`;
       } else {
         mid.textContent = it.bpm ? `♩ ${it.bpm} BPM` : (it.tempo || '♩ Tempo');
       }
@@ -2287,6 +2332,10 @@ document.addEventListener('click', e => {
     e.stopPropagation();
     const i = t.dataset.rate.lastIndexOf('|');
     const key = t.dataset.rate.slice(0, i), v = +t.dataset.rate.slice(i + 1);
+    if (v === -1 && player.item && player.item.id === key && rateOf(key) !== -1) {
+      banCurrentTrack();
+      return;
+    }
     const before = rateOf(key), beforeFav = isFav(key);
     setRate(key, v);
     const redraw = () => { if (!$('#player').hidden) renderPlayer(); else { const y = scrollY; render(); scrollTo(0, y); } };
@@ -2405,6 +2454,8 @@ $('#mini').onclick = e => { if (e.target.closest('.mctrl,.mtempo')) return; $('#
 $('#miniPrev').onclick = e => { e.stopPropagation(); prevTrack(); };
 $('#miniPlay').onclick = e => { e.stopPropagation(); audio.paused ? audio.play() : audio.pause(); };
 $('#miniNext').onclick = e => { e.stopPropagation(); nextTrack(); };
+if ($('#miniBad')) $('#miniBad').onclick = e => { e.stopPropagation(); banCurrentTrack(); };
+if ($('#miniFav')) $('#miniFav').onclick = e => { e.stopPropagation(); likeCurrentTrack(); };
 if ($('#miniSlower')) $('#miniSlower').onclick = e => { e.stopPropagation(); setNextMusicTempo(-1, { tapAgainPlays: true }); };
 if ($('#miniFaster')) $('#miniFaster').onclick = e => { e.stopPropagation(); setNextMusicTempo(1, { tapAgainPlays: true }); };
 if ($('#miniTempoMid')) $('#miniTempoMid').onclick = e => {
@@ -2428,7 +2479,7 @@ $('#plSleep').onclick = () => {
   sleepIdx = (sleepIdx + 1) % SLEEPS.length; const v = SLEEPS[sleepIdx];
   player.sleepAt = v > 0 ? Date.now() + v * 60000 : 0; player.sleepEnd = v === -1; renderPlayer();
 };
-$('#plFav').onclick = () => { if (player.item) { toggleFav(player.item.id); renderPlayer(); } };
+$('#plFav').onclick = () => { likeCurrentTrack(); };
 $('#plScript').onclick = () => { if (player.item && player.item.script) window.open(`https://drive.google.com/file/d/${player.item.script}/view`, '_blank'); };
 $('#plDrive').onclick = () => { if (player.item) window.open(`https://drive.google.com/file/d/${player.item.id}/view`, '_blank'); };
 $('#plNarr').onclick = () => { if (!player.item || !player.item.narr) return; openDrop = null; $('#player').hidden = true; pushState(); tab = 'narr'; narrSel = player.item.narr; render(); scrollTo(0, 0); };
@@ -2543,12 +2594,15 @@ window.LBApp = {
       countFor: (st, tp) => allM.filter(x => (!st || x.style === st) && (!tp || x.tempo === tp)).length,
       now: it ? {
         title: it.title, style: it.style, tempo: it.tempo, bpm: it.bpm, album: it.series || '', paused: audio.paused,
+        liked: isFav(it.id),
         nextTempo: player.nextTempo,
         queuedNext: player.queuedNext ? { title: player.queuedNext.title, bpm: player.queuedNext.bpm } : null
       } : null
     };
   },
   setMusicTempo(dir, opts = {}) { return setNextMusicTempo(dir, opts); },
+  likeCurrentMusic() { return likeCurrentTrack(); },
+  banCurrentMusic() { return banCurrentTrack(); },
   playMusicMix(opts = {}) {
     const pool = items.filter(x => x.kind === 'm' && !isBagger(x) && (!opts.style || x.style === opts.style) && (!opts.tempo || x.tempo === opts.tempo));
     if (!pool.length) { toast('No matching music tracks found.', 3000); return 0; }

@@ -2147,10 +2147,12 @@ window.LBPlay = (() => {
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
             <div style="min-width:0"><b style="display:block;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ms.now.paused ? '⏸' : '🎵'} ${esc(ms.now.title)}</b>
             <span class="small">${esc([ms.now.style, ms.now.tempo, ms.now.bpm ? ms.now.bpm + ' BPM' : ''].filter(Boolean).join(' · '))}</span></div>
-            <div style="display:flex;gap:5px;flex:none">
+            <div style="display:flex;gap:4px;flex:none">
+              <button class="p-act" data-pmbad="1" type="button" aria-label="Never play again" title="Never play again">👎</button>
               <button class="p-act" data-pmprev="1" type="button" aria-label="Previous">⏮</button>
               <button class="p-act" data-pmtoggle="1" type="button" aria-label="Play / Pause">${ms.now.paused ? '▶︎' : '❚❚'}</button>
               <button class="p-act" data-pmnext="1" type="button" aria-label="Next">⏭</button>
+              <button class="p-act ${ms.now.liked ? 'acc' : ''}" data-pmlike="1" type="button" aria-label="Hear more often" title="Hear more often">${ms.now.liked ? '♥' : '♡'}</button>
             </div>
           </div>
           <div class="pl-tempo-btns">
@@ -2241,7 +2243,7 @@ window.LBPlay = (() => {
     }
     const el = e.target.closest(
       '[data-pgame],[data-pmodal],[data-pclose],[data-pairshare],[data-pairscan],[data-pairpaste],[data-pairreset],' +
-      '[data-pmstyle],[data-pmtempo],[data-pmpreset],[data-pmplay],[data-pmprev],[data-pmtoggle],[data-pmnext],[data-pmsteer],[data-pmopen],' +
+      '[data-pmstyle],[data-pmtempo],[data-pmpreset],[data-pmplay],[data-pmprev],[data-pmtoggle],[data-pmnext],[data-pmsteer],[data-pmbad],[data-pmlike],[data-pmopen],' +
       '[data-ctab],[data-cmax],[data-climit],[data-cresetbad],[data-pbook],[data-pspeak],[data-pvote],' +
       '[data-g1deck],[data-dstick],[data-g1shake],[data-g2flip],[data-g2flipall],[data-g2lock],[data-g2redraw],[data-g2new],' +
       '[data-g3mode],[data-g3spin],[data-g3hold],[data-g3slotspin],' +
@@ -2275,6 +2277,14 @@ window.LBPlay = (() => {
     if (el.dataset.pmnext) { if (window.LBApp && window.LBApp.nextMusicTrack) window.LBApp.nextMusicTrack(); setTimeout(rerenderIfPlay, 60); return; }
     if (el.dataset.pmsteer !== undefined) {
       if (window.LBApp && window.LBApp.setMusicTempo) window.LBApp.setMusicTempo(+el.dataset.pmsteer, { tapAgainPlays: true });
+      rerenderIfPlay(); return;
+    }
+    if (el.dataset.pmbad) {
+      if (window.LBApp && window.LBApp.banCurrentMusic) window.LBApp.banCurrentMusic();
+      setTimeout(rerenderIfPlay, 60); return;
+    }
+    if (el.dataset.pmlike) {
+      if (window.LBApp && window.LBApp.likeCurrentMusic) window.LBApp.likeCurrentMusic();
       rerenderIfPlay(); return;
     }
     if (el.dataset.pmopen) { modal = null; if (window.LBApp && window.LBApp.openMusicTab) window.LBApp.openMusicTab(mPick); return; }
