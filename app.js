@@ -212,6 +212,8 @@ const SUBJ_ICON = {
   'r&b & soul': '🎹', 'r&b': '🎹', 'soul': '🎹',
   'ambient & tantric': '🌌', 'ambient': '🌌',
   'classics & trip-hop': '💿', 'trip-hop': '💿',
+  'electronic & downtempo': '🎧', 'electro & club': '🪩', 'disco funk & house': '🕺',
+  'indie & alternative': '🎸', 'french & chanson': '🇫🇷', 'instrumental': '🎼', 'explicit lyrics': '🅴',
   'slow': '🐢', 'mid-tempo': '〰️', 'upbeat': '💃',
   'bdsm': '⛓', 'romance': '💕', 'paranormal': '🧛', 'sci-fi': '🚀', 'science fiction': '🚀',
   'lesbian': '👩‍❤️‍👩', 'gay': '👨‍❤️‍👨', 'genderbender': '⚧️', 'futanari': '⚧️',
@@ -328,6 +330,8 @@ function folderOf(p) {
 
 const NSFW_LBL = ['', 'Innocent', 'Sensual', 'Explicit', 'Kinky', 'Extreme'];
 let narrScores = new Map(), narrNsfw = new Map(), musicStyles = [], musicAlbums = new Map();
+// taal-tags van muziek altijd tonen, ook als de stijlnaam het woord bevat (French in "French & Chanson")
+const MUSIC_LANG = /^(English|French|Spanish|Italian|German|Portuguese|Russian|Arabic|Persian|Instrumental)$/i;
 function buildModel(idx) {
   folders = []; items = []; byPath = new Map(); narrators = new Map(); narrScores = new Map(); narrNsfw = new Map();
   musicStyles = []; musicAlbums = new Map();
@@ -380,7 +384,7 @@ function buildModel(idx) {
           if (!tags.includes(tempo)) tags.push(tempo);
         } else if (/^\d+\s*BPM$/i.test(part)) {
           bpm = parseInt(part, 10) || 0;
-        } else if (part.toLowerCase() !== 'music' && !style.toLowerCase().includes(part.toLowerCase()) && !tags.some(x => x.toLowerCase() === part.toLowerCase())) {
+        } else if (part.toLowerCase() !== 'music' && (MUSIC_LANG.test(part) || !style.toLowerCase().includes(part.toLowerCase())) && !tags.some(x => x.toLowerCase() === part.toLowerCase())) {
           tags.push(part);
         }
       }
