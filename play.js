@@ -2143,13 +2143,20 @@ window.LBPlay = (() => {
       <div class="p-modal">
         <div class="pm-hdr"><h3>🎵 Bedroom Music Mixer</h3><button class="icon" data-pclose="1" type="button">✕</button></div>
         <p class="small">Set sensual background music while you play — music keeps streaming seamlessly across all 8 games.</p>
-        ${ms.now ? `<div class="consent-status" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <div style="min-width:0"><b style="display:block;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ms.now.paused ? '⏸' : '🎵'} ${esc(ms.now.title)}</b>
-          <span class="small">${esc([ms.now.style, ms.now.tempo, ms.now.bpm ? ms.now.bpm + ' BPM' : ''].filter(Boolean).join(' · '))}</span></div>
-          <div style="display:flex;gap:5px;flex:none">
-            <button class="p-act" data-pmprev="1" type="button" aria-label="Previous">⏮</button>
-            <button class="p-act" data-pmtoggle="1" type="button" aria-label="Play / Pause">${ms.now.paused ? '▶︎' : '❚❚'}</button>
-            <button class="p-act" data-pmnext="1" type="button" aria-label="Next">⏭</button>
+        ${ms.now ? `<div class="consent-status" style="display:flex;flex-direction:column;gap:7px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div style="min-width:0"><b style="display:block;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ms.now.paused ? '⏸' : '🎵'} ${esc(ms.now.title)}</b>
+            <span class="small">${esc([ms.now.style, ms.now.tempo, ms.now.bpm ? ms.now.bpm + ' BPM' : ''].filter(Boolean).join(' · '))}</span></div>
+            <div style="display:flex;gap:5px;flex:none">
+              <button class="p-act" data-pmprev="1" type="button" aria-label="Previous">⏮</button>
+              <button class="p-act" data-pmtoggle="1" type="button" aria-label="Play / Pause">${ms.now.paused ? '▶︎' : '❚❚'}</button>
+              <button class="p-act" data-pmnext="1" type="button" aria-label="Next">⏭</button>
+            </div>
+          </div>
+          <div class="pl-tempo-btns">
+            <button class="${ms.now.nextTempo === -1 ? 'on' : ''}" data-pmsteer="-1" type="button">🐢 Slower next</button>
+            <button class="${!ms.now.nextTempo ? 'on' : ''}" data-pmsteer="0" type="button">${ms.now.queuedNext ? `→ ${ms.now.queuedNext.bpm} BPM ✕` : '♩ Normal'}</button>
+            <button class="${ms.now.nextTempo === 1 ? 'on' : ''}" data-pmsteer="1" type="button">💃 Faster next</button>
           </div>
         </div>` : ''}
         <div class="fp-sec">1-Tap Instant Moods</div>
@@ -2234,7 +2241,7 @@ window.LBPlay = (() => {
     }
     const el = e.target.closest(
       '[data-pgame],[data-pmodal],[data-pclose],[data-pairshare],[data-pairscan],[data-pairpaste],[data-pairreset],' +
-      '[data-pmstyle],[data-pmtempo],[data-pmpreset],[data-pmplay],[data-pmprev],[data-pmtoggle],[data-pmnext],[data-pmopen],' +
+      '[data-pmstyle],[data-pmtempo],[data-pmpreset],[data-pmplay],[data-pmprev],[data-pmtoggle],[data-pmnext],[data-pmsteer],[data-pmopen],' +
       '[data-ctab],[data-cmax],[data-climit],[data-cresetbad],[data-pbook],[data-pspeak],[data-pvote],' +
       '[data-g1deck],[data-dstick],[data-g1shake],[data-g2flip],[data-g2flipall],[data-g2lock],[data-g2redraw],[data-g2new],' +
       '[data-g3mode],[data-g3spin],[data-g3hold],[data-g3slotspin],' +
@@ -2266,6 +2273,10 @@ window.LBPlay = (() => {
     if (el.dataset.pmprev) { if (window.LBApp && window.LBApp.prevMusicTrack) window.LBApp.prevMusicTrack(); setTimeout(rerenderIfPlay, 60); return; }
     if (el.dataset.pmtoggle) { if (window.LBApp && window.LBApp.toggleAudio) window.LBApp.toggleAudio(); setTimeout(rerenderIfPlay, 60); return; }
     if (el.dataset.pmnext) { if (window.LBApp && window.LBApp.nextMusicTrack) window.LBApp.nextMusicTrack(); setTimeout(rerenderIfPlay, 60); return; }
+    if (el.dataset.pmsteer !== undefined) {
+      if (window.LBApp && window.LBApp.setMusicTempo) window.LBApp.setMusicTempo(+el.dataset.pmsteer, { tapAgainPlays: true });
+      rerenderIfPlay(); return;
+    }
     if (el.dataset.pmopen) { modal = null; if (window.LBApp && window.LBApp.openMusicTab) window.LBApp.openMusicTab(mPick); return; }
 
     // Pair modal actions

@@ -712,7 +712,7 @@ async function sync() {
 
 /* ---------------- speler ---------------- */
 const audio = $('#audio');
-const player = { item: null, queue: [], qi: -1, sleepAt: 0, sleepEnd: false, direct: false };
+const player = { item: null, queue: [], qi: -1, sleepAt: 0, sleepEnd: false, direct: false, nextTempo: 0, queuedNext: null, mHist: [] };
 const SPEEDS = [1, 1.1, 1.25, 1.5, 1.75, 2, 0.8, 0.9];
 let speed = LS.get('lb_speed', 1);
 const SLEEPS = [0, 15, 30, 45, 60, -1];
@@ -733,6 +733,12 @@ function openItem(it, queue) {
 function play(it, queue, autoplay) {
   if (player.item && player.item !== it) savePos(true);
   player.item = it; player.queue = queue; player.qi = queue.indexOf(it); player.direct = false;
+  player.nextTempo = 0; player.queuedNext = null;
+  if (it.kind === 'm') {
+    player.mHist = player.mHist.filter(id => id !== it.id);
+    player.mHist.push(it.id);
+    if (player.mHist.length > 24) player.mHist.shift();
+  }
   S.last['F:' + it.f.p] = { id: it.id, at: Date.now() }; touch();
   LS.set('lb_cur', { id: it.id });
   audio.src = swOk ? streamUrl(it) : directUrl(it);
@@ -742,6 +748,79 @@ function play(it, queue, autoplay) {
   player.seekTo = p && !p.done && it.kind !== 'm' ? Math.max(0, p.t - 3) : 0;
   if (autoplay) audio.play().catch(e => console.warn('play', e));
   updateMeta(); renderPlayer(); showMini(); rerenderCur();
+}
+
+function estBpm(it) {
+  if (!it) return 90;
+  if (it.bpm && it.bpm > 0) return it.bpm;
+  if (it.tempo === 'Slow') return 76;
+  if (it.tempo === 'Upbeat') return 120;
+  return 96;
+}
+function pickMusicByTempo(dir, excludeId = '') {
+  const cur = player.item;
+  if (!cur || cur.kind !== 'm' || !dir) return null;
+  const curBpm = estBpm(cur);
+  const recent = new Set(player.mHist.slice(-12));
+  const allM = items.filter(x => x.kind === 'm' && x.id !== cur.id && x.id !== excludeId && !isBagger(x) && x.bpm > 0);
+  const activePool = (player.pool && player.pool.length > 3 && player.pool[0].kind === 'm')
+    ? player.pool
+    : (player.queue.length > 6 && player.queue[0].kind === 'm' ? player.queue : []);
+  const tiers = [
+    activePool.filter(x => x.kind === 'm' && x.id !== cur.id && x.id !== excludeId && !isBagger(x) && x.bpm > 0),
+    cur.style ? allM.filter(x => x.style === cur.style) : [],
+    allM
+  ];
+  for (const tier of tiers) {
+    if (!tier.length) continue;
+    const matched = tier.filter(x => dir < 0 ? x.bpm <= curBpm - 4 : x.bpm >= curBpm + 4);
+    if (!matched.length) continue;
+    const fresh = matched.filter(x => !recent.has(x.id));
+    const base = fresh.length ? fresh : matched;
+    const sweet = base.filter(x => { const d = Math.abs(x.bpm - curBpm); return d >= 4 && d <= 24; });
+    const cands = sweet.length ? sweet : base.slice().sort((a, b) => Math.abs(a.bpm - curBpm) - Math.abs(b.bpm - curBpm)).slice(0, 8);
+    return cands[Math.floor(Math.random() * cands.length)];
+  }
+  return null;
+}
+function playQueuedNext() {
+  const cand = player.queuedNext;
+  if (!cand) return false;
+  const q = player.queue.slice();
+  const insAt = player.qi >= 0 ? player.qi + 1 : q.length;
+  const exIdx = q.indexOf(cand);
+  if (exIdx >= 0 && exIdx !== insAt) q.splice(exIdx, 1);
+  const targetIdx = Math.min(q.length, player.qi >= 0 ? player.qi + 1 : q.length);
+  if (q[targetIdx] !== cand) q.splice(targetIdx, 0, cand);
+  play(cand, q, true);
+  return true;
+}
+function setNextMusicTempo(dir, opts = {}) {
+  const cur = player.item;
+  if (!cur || cur.kind !== 'm') return null;
+  if (!dir) {
+    player.nextTempo = 0; player.queuedNext = null;
+    renderPlayer();
+    if (!opts.silent) toast('Next track: normal queue');
+    return null;
+  }
+  if (opts.tapAgainPlays && player.nextTempo === dir && player.queuedNext) {
+    playQueuedNext();
+    return player.item;
+  }
+  const exId = opts.reroll && player.queuedNext ? player.queuedNext.id : '';
+  const cand = pickMusicByTempo(dir, exId) || (exId ? pickMusicByTempo(dir, '') : null);
+  if (!cand) {
+    toast(dir < 0 ? 'Already at the slowest tracks in your library' : 'Already at the fastest tracks in your library');
+    return null;
+  }
+  player.nextTempo = dir;
+  player.queuedNext = cand;
+  renderPlayer();
+  const diff = cand.bpm - estBpm(cur);
+  const sign = diff > 0 ? '+' + diff : String(diff);
+  if (!opts.silent) toast(`${dir < 0 ? '🐢' : '💃'} Next (${cand.bpm} BPM, ${sign}): ${cand.title}`, 3200);
+  return cand;
 }
 
 audio.addEventListener('loadedmetadata', () => {
@@ -775,6 +854,9 @@ audio.addEventListener('pause', () => { savePos(true); renderPlayer(); if (dirty
 audio.addEventListener('ended', () => {
   savePos(true, true);
   if (player.sleepEnd) { player.sleepEnd = false; sleepIdx = 0; renderPlayer(); toast('Sleep timer: end of track'); return; }
+  if (player.item && player.item.kind === 'm' && player.queuedNext && LS.get('lb_auto', true)) {
+    playQueuedNext(); return;
+  }
   const nx = nextInQueue();
   if (nx && LS.get('lb_auto', true)) { play(nx, player.queue, true); return; }
   if (!nx && player.shuffle && player.item && player.item.kind === 'm' && player.pool && player.pool.length > 1 && LS.get('lb_auto', true)) {
@@ -782,6 +864,7 @@ audio.addEventListener('ended', () => {
   }
 });
 function nextInQueue() {
+  if (player.item && player.item.kind === 'm' && player.queuedNext) return player.queuedNext;
   for (let i = player.qi + 1; i < player.queue.length; i++) {
     const it = player.queue[i];
     if (!player.shuffle || (!isBagger(it) && (it.kind === 'm' || !listened(it)))) return it;
@@ -837,6 +920,7 @@ function prevTrack() {
 }
 function nextTrack() {
   if (!player.item) return;
+  if (player.item.kind === 'm' && player.queuedNext) { playQueuedNext(); return; }
   ensureNavQueue();
   const nx = nextInQueue();
   if (nx) { play(nx, player.queue, true); return; }
@@ -1895,7 +1979,13 @@ function rerenderCur() { document.querySelectorAll('ul.list li.cur').forEach(li 
   if (player.item) document.querySelectorAll(`ul.list li[data-it="${player.item.n}"]`).forEach(li => li.classList.add('cur')); }
 
 /* ---------------- spelerweergave ---------------- */
-function showMini() { $('#mini').hidden = !player.item; document.body.classList.toggle('has-mini', !!player.item); }
+function showMini() {
+  const isM = !!(player.item && player.item.kind === 'm');
+  $('#mini').hidden = !player.item;
+  document.body.classList.toggle('has-mini', !!player.item);
+  document.body.classList.toggle('has-mini-m', isM);
+  if ($('#miniTempo')) $('#miniTempo').hidden = !isM;
+}
 function progressUI() {
   const d = audio.duration || 0, t = audio.currentTime || 0;
   $('#miniProg div').style.width = d ? (t / d * 100) + '%' : '0';
@@ -1904,12 +1994,51 @@ function progressUI() {
 function renderPlayer() {
   const it = player.item; if (!it) return;
   const playing = !audio.paused;
-  const mSub = it.kind === 'm' ? [it.style, it.tempo, it.bpm ? it.bpm + ' BPM' : ''].filter(Boolean).join(' · ') : '';
+  const isM = it.kind === 'm';
+  const mSub = isM ? [it.style, it.tempo, it.bpm ? it.bpm + ' BPM' : ''].filter(Boolean).join(' · ') : '';
   $('#miniTitle').textContent = it.title;
   $('#miniPlay').textContent = playing ? '❚❚' : '▶︎'; $('#plPlay').textContent = playing ? '❚❚' : '▶︎';
   const hasVisPool = player.queue.length <= 1 && lastList.includes(it) && lastList.filter(isPlayable).length > 1;
-  const canNext = !!(nextInQueue() || hasVisPool || (player.shuffle && it.kind === 'm' && player.pool && player.pool.length > 1));
+  const canNext = !!(nextInQueue() || hasVisPool || (player.shuffle && isM && player.pool && player.pool.length > 1));
   if ($('#miniNext')) $('#miniNext').classList.toggle('dim', !canNext);
+  // Music-only Slower / Faster next-track tempo controls (mini-bar + full player)
+  if ($('#miniTempo')) {
+    $('#miniTempo').hidden = !isM;
+    document.body.classList.toggle('has-mini-m', isM);
+    if (isM) {
+      const qn = player.queuedNext, dir = player.nextTempo;
+      $('#miniSlower').classList.toggle('on', dir === -1);
+      $('#miniFaster').classList.toggle('on', dir === 1);
+      const mid = $('#miniTempoMid');
+      mid.classList.toggle('queued', !!qn);
+      if (qn) {
+        const diff = qn.bpm - estBpm(it);
+        mid.textContent = `Next: ${dir < 0 ? '🐢' : '💃'} ${qn.bpm} BPM (${diff > 0 ? '+' : ''}${diff}) ✕`;
+      } else {
+        mid.textContent = it.bpm ? `♩ ${it.bpm} BPM` : (it.tempo || '♩ Tempo');
+      }
+    }
+  }
+  if ($('#plTempoBox')) {
+    $('#plTempoBox').hidden = !isM;
+    if (isM) {
+      const qn = player.queuedNext, dir = player.nextTempo;
+      $('#plSlower').classList.toggle('on', dir === -1);
+      $('#plTempoSame').classList.toggle('on', dir === 0);
+      $('#plFaster').classList.toggle('on', dir === 1);
+      const pv = $('#plNextPreview');
+      if (qn) {
+        const diff = qn.bpm - estBpm(it);
+        pv.innerHTML = `<span class="tn-lbl">Up next: <b>${qn.bpm} BPM (${diff > 0 ? '+' : ''}${diff})</b> · ${esc(qn.title)}</span>` +
+          `<button id="plTempoReroll" type="button" title="Pick another track">🔄</button>` +
+          `<button id="plTempoGo" type="button" title="Play now">⏭</button>`;
+        $('#plTempoReroll').onclick = () => setNextMusicTempo(dir, { reroll: true });
+        $('#plTempoGo').onclick = () => playQueuedNext();
+      } else {
+        pv.innerHTML = `<span class="tn-lbl">Now: <b>${it.bpm ? it.bpm + ' BPM' : (it.tempo || 'Music')}</b> · Tap Slower or Faster to steer next track</span>`;
+      }
+    }
+  }
   $('#plTitle').textContent = it.title;
   const g = it.g, cover = it.cover || (g && g.cover), desc = it.desc || (g && g.desc);
   const pc = $('#plCover');
@@ -2272,10 +2401,20 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
 });
 let qT;
 $('#q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { openDrop = null; if (tab !== 'narr' || narrSel) { tab = 'search'; narrSel = null; } limit = 150; render(); }, 220); });
-$('#mini').onclick = e => { if (e.target.closest('.mctrl')) return; $('#player').hidden = false; renderPlayer(); };
+$('#mini').onclick = e => { if (e.target.closest('.mctrl,.mtempo')) return; $('#player').hidden = false; renderPlayer(); };
 $('#miniPrev').onclick = e => { e.stopPropagation(); prevTrack(); };
 $('#miniPlay').onclick = e => { e.stopPropagation(); audio.paused ? audio.play() : audio.pause(); };
 $('#miniNext').onclick = e => { e.stopPropagation(); nextTrack(); };
+if ($('#miniSlower')) $('#miniSlower').onclick = e => { e.stopPropagation(); setNextMusicTempo(-1, { tapAgainPlays: true }); };
+if ($('#miniFaster')) $('#miniFaster').onclick = e => { e.stopPropagation(); setNextMusicTempo(1, { tapAgainPlays: true }); };
+if ($('#miniTempoMid')) $('#miniTempoMid').onclick = e => {
+  e.stopPropagation();
+  if (player.queuedNext) setNextMusicTempo(0);
+  else { $('#player').hidden = false; renderPlayer(); }
+};
+if ($('#plSlower')) $('#plSlower').onclick = () => setNextMusicTempo(-1, { tapAgainPlays: true });
+if ($('#plTempoSame')) $('#plTempoSame').onclick = () => setNextMusicTempo(0);
+if ($('#plFaster')) $('#plFaster').onclick = () => setNextMusicTempo(1, { tapAgainPlays: true });
 $('#plPlay').onclick = () => { audio.paused ? audio.play() : audio.pause(); };
 $('#plClose').onclick = () => { $('#player').hidden = true; render(); };
 $('#plBack').onclick = () => skip(-30);
@@ -2402,9 +2541,14 @@ window.LBApp = {
       styles: musicStyles.map(st => ({ name: st, icon: subjIcon(st) || '🎵', count: allM.filter(x => x.style === st).length })),
       tempos: MUSIC_TEMPOS.map(([k, lbl]) => ({ key: k, label: lbl, count: allM.filter(x => x.tempo === k).length })),
       countFor: (st, tp) => allM.filter(x => (!st || x.style === st) && (!tp || x.tempo === tp)).length,
-      now: it ? { title: it.title, style: it.style, tempo: it.tempo, bpm: it.bpm, album: it.series || '', paused: audio.paused } : null
+      now: it ? {
+        title: it.title, style: it.style, tempo: it.tempo, bpm: it.bpm, album: it.series || '', paused: audio.paused,
+        nextTempo: player.nextTempo,
+        queuedNext: player.queuedNext ? { title: player.queuedNext.title, bpm: player.queuedNext.bpm } : null
+      } : null
     };
   },
+  setMusicTempo(dir, opts = {}) { return setNextMusicTempo(dir, opts); },
   playMusicMix(opts = {}) {
     const pool = items.filter(x => x.kind === 'm' && !isBagger(x) && (!opts.style || x.style === opts.style) && (!opts.tempo || x.tempo === opts.tempo));
     if (!pool.length) { toast('No matching music tracks found.', 3000); return 0; }
